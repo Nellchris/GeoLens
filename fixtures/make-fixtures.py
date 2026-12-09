@@ -305,6 +305,264 @@ def write_dbf(points):
     return out
 
 
+# ── 6. GeoTIFF fixtures (Phase 4) ────────────────────────────────────────────
+# Written byte by byte rather than with GDAL/rasterio, which keeps the
+# generator dependency-free. A baseline TIFF is a header, one IFD of tags, and
+# the pixels; the "Geo" part is three extra tags carrying the pixel scale, a
+# tiepoint, and the CRS geo keys.
+
+TIFF_BYTE, TIFF_ASCII, TIFF_SHORT, TIFF_LONG, TIFF_DOUBLE = 1, 2, 3, 4, 12
+TYPE_SIZE = {TIFF_BYTE: 1, TIFF_ASCII: 1, TIFF_SHORT: 2, TIFF_LONG: 4, TIFF_DOUBLE: 8}
+
+
+def _geo_keys(epsg, projected):
+    """GeoKeyDirectory: a 4-short header then one 4-short entry per key."""
+    model = 1 if projected else 2            # 1 = projected, 2 = geographic
+    crs_key = 3072 if projected else 2048    # ProjectedCSType / GeographicType
+    return [
+        1, 1, 0, 3,
+        1024, 0, 1, model,
+        1025, 0, 1, 1,                        # RasterType: PixelIsArea
+        crs_key, 0, 1, epsg,
+    ]
+
+
+def write_geotiff(path, bands, width, height, origin, pixel_size,
+                  epsg=4326, projected=False, bits=16, nodata=None,
+                  raw_pixels=None, raw_samples=1):
+    """
+    bands      list of flat sequences, one per band, row-major, length w*h
+    origin     (x, y) of the upper-left corner in the file's CRS
+    pixel_size (x, y) positive; y is applied downward, as GeoTIFF expects
+    """
+    fmt = {8: "B", 16: "H", 32: "I"}[bits]
+
+    if raw_pixels is not None:
+        samples = raw_samples
+        pixel_data = raw_pixels
+    else:
+        samples = len(bands)
+        # Pixels, chunky-interleaved: all samples of one pixel, then the next.
+        pixel_data = bytearray()
+        packer = struct.Struct("<" + fmt * samples)
+        for i in range(width * height):
+            pixel_data += packer.pack(*(int(b[i]) for b in bands))
+
+    externals = []   # (payload bytes,) appended after the IFD
+
+    def external(payload):
+        externals.append(payload)
+        return len(externals) - 1
+
+    bits_ref = external(struct.pack("<" + "H" * samples, *([bits] * samples))) if samples > 2 else None
+    fmt_ref = external(struct.pack("<" + "H" * samples, *([1] * samples))) if samples > 2 else None
+    scale_ref = external(struct.pack("<3d", pixel_size[0], pixel_size[1], 0.0))
+    tie_ref = external(struct.pack("<6d", 0.0, 0.0, 0.0, origin[0], origin[1], 0.0))
+    keys = _geo_keys(epsg, projected)
+    keys_ref = external(struct.pack("<" + "H" * len(keys), *keys))
+    nodata_ref = external((str(nodata) + "\0").encode("ascii")) if nodata is not None else None
+
+    # (tag, type, count, inline_value or ('ext', index)) — tags must ascend.
+    entries = [
+        (256, TIFF_LONG, 1, width),
+        (257, TIFF_LONG, 1, height),
+        (258, TIFF_SHORT, samples,
+         ("ext", bits_ref) if bits_ref is not None else _pack_shorts([bits] * samples)),
+        (259, TIFF_SHORT, 1, 1),                      # no compression
+        (262, TIFF_SHORT, 1, 1),                      # BlackIsZero
+        (273, TIFF_LONG, 1, ("strip",)),              # StripOffsets
+        (277, TIFF_SHORT, 1, samples),
+        (278, TIFF_LONG, 1, height),                  # one strip
+        (279, TIFF_LONG, 1, len(pixel_data)),
+        (284, TIFF_SHORT, 1, 1),                      # chunky
+        (339, TIFF_SHORT, samples,
+         ("ext", fmt_ref) if fmt_ref is not None else _pack_shorts([1] * samples)),
+        (33550, TIFF_DOUBLE, 3, ("ext", scale_ref)),
+        (33922, TIFF_DOUBLE, 6, ("ext", tie_ref)),
+        (34735, TIFF_SHORT, len(keys), ("ext", keys_ref)),
+    ]
+    if nodata_ref is not None:
+        entries.append((42113, TIFF_ASCII, len(externals[nodata_ref]), ("ext", nodata_ref)))
+    entries.sort(key=lambda e: e[0])
+
+    ifd_offset = 8
+    ifd_size = 2 + 12 * len(entries) + 4
+    cursor = ifd_offset + ifd_size
+    offsets = []
+    # A value of four bytes or fewer lives in the IFD entry itself; readers
+    # expect that, and treat the field as an offset only when it cannot fit.
+    for payload in externals:
+        if len(payload) <= 4:
+            offsets.append(None)
+            continue
+        if cursor % 2:
+            cursor += 1
+        offsets.append(cursor)
+        cursor += len(payload)
+    if cursor % 2:
+        cursor += 1
+    strip_offset = cursor
+
+    out = bytearray()
+    out += struct.pack("<2sHI", b"II", 42, ifd_offset)
+    out += struct.pack("<H", len(entries))
+    for tag, typ, count, value in entries:
+        if isinstance(value, tuple) and value[0] == "ext":
+            payload = externals[value[1]]
+            field = (payload.ljust(4, bytes(1)) if offsets[value[1]] is None
+                     else struct.pack("<I", offsets[value[1]]))
+        elif isinstance(value, tuple) and value[0] == "strip":
+            field = struct.pack("<I", strip_offset)
+        elif isinstance(value, bytes):
+            field = value.ljust(4, b"\0")
+        elif typ == TIFF_SHORT:
+            field = struct.pack("<HH", value, 0)
+        else:
+            field = struct.pack("<I", value)
+        out += struct.pack("<HHI", tag, typ, count) + field
+    out += struct.pack("<I", 0)               # no next IFD
+
+    for payload, offset in zip(externals, offsets):
+        if offset is None:
+            continue
+        if len(out) < offset:
+            out += b"\0" * (offset - len(out))
+        out += payload
+    if len(out) < strip_offset:
+        out += b"\0" * (strip_offset - len(out))
+    out += pixel_data
+
+    with open(path, "wb") as f:
+        f.write(out)
+    return len(out)
+
+
+def _pack_shorts(values):
+    return struct.pack("<" + "H" * len(values), *values)
+
+
+class Lcg:
+    """A tiny deterministic generator, so fixtures are byte-stable."""
+
+    def __init__(self, seed=12345):
+        self.state = seed
+
+    def next(self, span):
+        self.state = (1103515245 * self.state + 12345) % 2147483648
+        return self.state % span
+
+
+def build_scene_4band(width=256, height=256):
+    """
+    A synthetic 4-band scene: soil background, a diagonal river, vegetation
+    patches and an urban block, plus the outliers that make an unstretched
+    render look flat — sensor glint at 60000 and a nodata border at 0.
+    """
+    rng = Lcg(7)
+    blue = [0] * (width * height)
+    green = [0] * (width * height)
+    red = [0] * (width * height)
+    nir = [0] * (width * height)
+
+    veg_centres = [(70, 60, 34), (190, 180, 44), (120, 205, 26), (210, 70, 20)]
+
+    for y in range(height):
+        for x in range(width):
+            i = y * width + x
+            n = rng.next(120)
+
+            if x < 4 or y < 4 or x >= width - 4 or y >= height - 4:
+                blue[i] = green[i] = red[i] = nir[i] = 0          # nodata border
+                continue
+
+            if abs((x - y) + 18) < 10:                            # river
+                b, g, r, ir = 1500, 1280, 880, 260
+            elif 158 <= x <= 232 and 38 <= y <= 112:              # urban block
+                grid = 90 if (x // 9 + y // 9) % 2 == 0 else 0
+                b, g, r, ir = 1850 + grid, 1980 + grid, 2150 + grid, 2050 + grid
+            else:
+                b, g, r, ir = 980, 1160, 1380, 1850               # bare soil
+                for cx, cy, rad in veg_centres:
+                    if (x - cx) ** 2 + (y - cy) ** 2 < rad * rad:
+                        b, g, r, ir = 820, 1120, 690, 3650        # vegetation
+                        break
+
+            blue[i], green[i], red[i], nir[i] = b + n, g + n, r + n, ir + n
+
+    # Outliers: a scatter of saturated pixels, the usual reason a min/max
+    # stretch looks like nothing at all.
+    for k in range(60):
+        x = 10 + rng.next(width - 20)
+        y = 10 + rng.next(height - 20)
+        i = y * width + x
+        blue[i] = green[i] = red[i] = nir[i] = 60000 - rng.next(500)
+
+    return [blue, green, red, nir]
+
+
+def build_scene_single(width=256, height=256):
+    """A single-band elevation-like surface: two hills, a valley, nodata edge."""
+    rng = Lcg(99)
+    values = [0] * (width * height)
+    for y in range(height):
+        for x in range(width):
+            i = y * width + x
+            if x < 3 or y < 3 or x >= width - 3 or y >= height - 3:
+                values[i] = 0
+                continue
+            d1 = ((x - 90) ** 2 + (y - 100) ** 2) ** 0.5
+            d2 = ((x - 180) ** 2 + (y - 170) ** 2) ** 0.5
+            h = 1400 - d1 * 7 + max(0, 900 - d2 * 6)
+            values[i] = max(12, int(h) + rng.next(40))
+    return [values]
+
+
+def write_oversize_raster(path, edge=4200):
+    """
+    A single-band raster past the 4000x4000 soft limit. Every row is identical,
+    so the pixels are one row's bytes repeated — a per-pixel loop over 17
+    million pixels would take a minute for no gain.
+    """
+    row = struct.pack("<" + "H" * edge, *[(x * 7) % 4000 + 100 for x in range(edge)])
+    return write_geotiff(
+        path, None, edge, edge,
+        origin=(2.0, 49.0), pixel_size=(0.0004, 0.0004),
+        epsg=4326, bits=16, nodata=0,
+        raw_pixels=row * edge, raw_samples=1,
+    )
+
+
+def write_over_cap_file(path, megabytes=51):
+    """Past the 50 MB cap. Never parsed — it is refused at file-select."""
+    with open(path, "wb") as f:
+        f.write(bytes([0x49, 0x49, 0x2A, 0x00]))
+        f.write(bytes(megabytes * 1024 * 1024))
+    return os.path.getsize(path)
+
+
+def build_raster_fixtures(out):
+    # 4-band, 256x256, WGS 84, over Rome.
+    size = write_geotiff(
+        out("eo-4band-256.tif"), build_scene_4band(), 256, 256,
+        origin=(12.40, 41.95), pixel_size=(0.0008, 0.0008),
+        epsg=4326, bits=16, nodata=0,
+    )
+    # Single band, same grid size, over west London.
+    write_geotiff(
+        out("eo-singleband-256.tif"), build_scene_single(), 256, 256,
+        origin=(-0.32, 51.56), pixel_size=(0.0007, 0.0007),
+        epsg=4326, bits=16, nodata=0,
+    )
+    # Three bands in Web Mercator, to exercise the reprojected placement path.
+    scene = build_scene_4band(128, 128)[:3]
+    write_geotiff(
+        out("eo-webmercator-128.tif"), scene, 128, 128,
+        origin=(-13630000.0, 4550000.0), pixel_size=(90.0, 90.0),
+        epsg=3857, projected=True, bits=16, nodata=0,
+    )
+    return size
+
+
 def build_shapefile_zip(path):
     """Written with a fixed timestamp so regenerating does not churn the file."""
     shp, shx = write_shp_shx(SHP_POINTS)
@@ -343,6 +601,10 @@ def build_big_geojson(path, target_mb=26):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--big", metavar="PATH", help="also write a >25 MB GeoJSON here")
+    ap.add_argument("--oversize-raster", metavar="PATH",
+                    help="also write a 4200x4200 GeoTIFF here (past the soft limit)")
+    ap.add_argument("--over-cap-raster", metavar="PATH",
+                    help="also write a 51 MB .tif here (past the hard cap)")
     args = ap.parse_args()
 
     out = lambda name: os.path.join(HERE, name)
@@ -366,6 +628,8 @@ def main():
     with open(out("large-points-640.geojson"), "w", encoding="utf-8") as f:
         json.dump(build_large_points(), f, separators=(",", ":"))
 
+    build_raster_fixtures(out)
+
     for name, payload in (("integrity-broken.geojson", BROKEN),
                           ("attributes-mixed.geojson", MIXED_ATTRS),
                           ("integrity-swapped-axes.geojson", SWAPPED),
@@ -373,11 +637,20 @@ def main():
         with open(out(name), "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=1)
 
+    if args.oversize_raster:
+        size = write_oversize_raster(args.oversize_raster)
+        print(f"{os.path.basename(args.oversize_raster):<38} {size:>12,} bytes")
+
+    if args.over_cap_raster:
+        size = write_over_cap_file(args.over_cap_raster)
+        print(f"{os.path.basename(args.over_cap_raster):<38} {size:>12,} bytes")
+
     for name in ("london-mixed.geojson", "uk-stations.csv", "german-cities-shapefile.zip",
                  "malformed.geojson", "not-geospatial.kml",
                  "integrity-broken.geojson", "integrity-swapped-axes.geojson",
                  "integrity-bng-27700.geojson", "attributes-mixed.geojson",
-                 "large-points-640.geojson"):
+                 "large-points-640.geojson", "eo-4band-256.tif",
+                 "eo-singleband-256.tif", "eo-webmercator-128.tif"):
         print(f"{name:34} {os.path.getsize(out(name)):>10,} bytes")
 
     if args.big:

@@ -15,14 +15,14 @@
  */
 
 import {
-  loadVectorFile,
-  validateFile,
   formatBytes,
   detectFormat,
   FORMAT_LABELS,
   MAX_FILE_BYTES,
   SUPPORTED_EXTENSIONS,
 } from '../core/vector-loader.js';
+import { RASTER_EXTENSIONS, MAX_RASTER_BYTES } from '../core/raster-loader.js';
+import { ingestFiles } from '../core/ingest.js';
 import { formatBbox } from '../core/crs-utils.js';
 import {
   profileAttributes,
@@ -46,12 +46,6 @@ const profileCache = new WeakMap();
 /** Last sort result, memoised on its inputs — re-sorting 50k rows per keystroke is wasteful. */
 let sortMemo = { key: null, value: [] };
 
-/** Strip the extension for a friendly layer name. */
-function baseName(fileName) {
-  const dot = fileName.lastIndexOf('.');
-  return (dot > 0 ? fileName.slice(0, dot) : fileName).replace(/[_-]+/g, ' ').trim() || fileName;
-}
-
 export function dataExplorerComponent(store) {
   return {
     // upload
@@ -74,8 +68,10 @@ export function dataExplorerComponent(store) {
     lastExport: null,
 
     maxLabel: formatBytes(MAX_FILE_BYTES),
-    acceptList: SUPPORTED_EXTENSIONS.join(','),
+    rasterMaxLabel: formatBytes(MAX_RASTER_BYTES),
+    acceptList: [...SUPPORTED_EXTENSIONS, ...RASTER_EXTENSIONS].join(','),
     extensionHint: SUPPORTED_EXTENSIONS.join(' · '),
+    rasterHint: RASTER_EXTENSIONS.join(' · '),
     palette: CATEGORY_PALETTE,
 
     // ── lifecycle ───────────────────────────────────────────────────
@@ -113,6 +109,11 @@ export function dataExplorerComponent(store) {
     get layer() {
       return this.selectedLayerId ? store.getLayer(this.selectedLayerId) : null;
     },
+    get isVector() {
+      const layer = this.layer;
+      return !!layer && layer.type === 'vector';
+    },
+
     get data() {
       return this.selectedLayerId ? store.layerData(this.selectedLayerId) : null;
     },
@@ -121,6 +122,7 @@ export function dataExplorerComponent(store) {
       return (data && data.features) || [];
     },
     get profile() {
+      if (!this.isVector) return { featureCount: 0, fieldCount: 0, fields: [] };
       const data = this.data;
       if (!data) return null;
       if (!profileCache.has(data)) profileCache.set(data, profileAttributes(data));
@@ -236,62 +238,15 @@ export function dataExplorerComponent(store) {
      * Validation (including the size cap) runs before anything is read.
      */
     async handleFiles(fileList) {
-      const files = Array.from(fileList);
       this.busy = true;
-
-      for (const file of files) {
-        const base = { fileName: file.name, fileSize: file.size };
-
-        // ── gate: size cap and format, before any parsing ──
-        try {
-          validateFile(file);
-        } catch (err) {
-          store.setUploadStatus(
-            'error',
-            err.message,
-            { ...base, hint: err.hint || null },
-            err.code || 'VALIDATION',
-          );
-          continue;
-        }
-
-        store.setUploadStatus('loading', 'Reading ' + file.name + '…', {
-          ...base,
-          formatLabel: this.formatLabel(file.name),
-        });
-
-        try {
-          const { geojson, metadata } = await loadVectorFile(file, {
-            onStage: (stage) => store.setUploadStatus('loading', stage, {
-              ...base,
-              formatLabel: this.formatLabel(file.name),
-            }),
-          });
-
-          const layer = store.addLayer({
-            name: baseName(file.name),
-            type: 'vector',
-            data: geojson,
-            metadata,
-          });
-
+      await ingestFiles(store, fileList, {
+        onLayer: (layer) => {
           mapManager.fitToLayer(layer.id);
           this.selectLayer(layer.id);
-          store.setUploadStatus(
-            'success',
-            'Loaded ' + layer.name,
-            { ...metadata, layerId: layer.id, layerName: layer.name },
-          );
-        } catch (err) {
-          store.setUploadStatus(
-            'error',
-            err && err.message ? err.message : 'Could not read the file.',
-            { ...base, hint: (err && err.hint) || null },
-            (err && err.code) || 'PARSE_FAILED',
-          );
-        }
-      }
-
+          // A raster has nothing to show here; the EO Explorer owns it.
+          if (layer.type === 'raster') store.setActivePanel('eo');
+        },
+      });
       this.busy = false;
     },
 
@@ -498,6 +453,9 @@ export function template() {
       <p class="font-mono text-[9px] leading-relaxed text-slate-600">
         <span x-text="extensionHint"></span> · max <span x-text="maxLabel"></span>
       </p>
+      <p class="font-mono text-[9px] leading-relaxed text-slate-600">
+        <span x-text="rasterHint"></span> · max <span x-text="rasterMaxLabel"></span> · opens in EO Explorer
+      </p>
     </div>
 
     <!-- upload feedback -->
@@ -569,14 +527,26 @@ export function template() {
           </button>
 
           <span class="h-2.5 w-2.5 shrink-0 ring-1 ring-black/40"
-                :style="'background:' + (l.style.mode === 'categorical' ? 'linear-gradient(135deg,' + (l.style.categories[0]?.color || l.style.color) + ' 50%,' + (l.style.categories[1]?.color || l.style.color) + ' 50%)' : l.style.color)"></span>
+                :style="l.type === 'raster'
+                  ? 'background:linear-gradient(135deg,#440154,#21918c,#fde725)'
+                  : 'background:' + (l.style.mode === 'categorical' ? 'linear-gradient(135deg,' + (l.style.categories[0]?.color || l.style.color) + ' 50%,' + (l.style.categories[1]?.color || l.style.color) + ' 50%)' : l.style.color)"></span>
 
           <button type="button" @click="selectLayer(l.id)" class="min-w-0 flex-1 text-left">
             <span class="block truncate text-[11px] font-medium"
                   :class="l.id === selectedLayerId ? 'text-slate-50' : 'text-slate-300'" x-text="l.name"></span>
             <span class="block truncate font-mono text-[9px] text-slate-600">
-              <span x-text="num(l.metadata.featureCount)"></span> ·
-              <span x-text="(l.metadata.geometryTypes || []).join('/') || 'none'"></span>
+              <template x-if="l.type === 'raster'">
+                <span>
+                  <span x-text="l.metadata.width + '×' + l.metadata.height"></span> ·
+                  <span x-text="l.metadata.bandCount + 'b'"></span> · raster
+                </span>
+              </template>
+              <template x-if="l.type !== 'raster'">
+                <span>
+                  <span x-text="num(l.metadata.featureCount)"></span> ·
+                  <span x-text="(l.metadata.geometryTypes || []).join('/') || 'none'"></span>
+                </span>
+              </template>
             </span>
           </button>
 
@@ -597,7 +567,26 @@ export function template() {
     </template>
   </ul>
 
-  <template x-if="layer">
+  <!-- a raster has no attributes to explore; it belongs to the EO Explorer -->
+  <template x-if="layer && layer.type === 'raster'">
+    <section class="border-y border-ink-600 px-4 py-3">
+      <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">raster layer</p>
+      <p class="mt-1.5 font-mono text-[10px] leading-relaxed text-slate-400">
+        <span x-text="layer.metadata.width + ' × ' + layer.metadata.height + ' px'"></span> ·
+        <span x-text="layer.metadata.bandCount + ' band' + (layer.metadata.bandCount === 1 ? '' : 's')"></span> ·
+        <span x-text="layer.metadata.crs"></span>
+      </p>
+      <p class="mt-1 text-[10px] leading-relaxed text-slate-500">
+        Band selection and contrast live in the EO Explorer.
+      </p>
+      <button type="button" @click="$store.app.setActivePanel('eo')"
+              class="mt-2 border border-accent-500/50 bg-accent-500/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20">
+        open eo explorer
+      </button>
+    </section>
+  </template>
+
+  <template x-if="layer && layer.type === 'vector'">
     <div>
 
       <!-- ══ summary ════════════════════════════════════════════ -->

@@ -14,7 +14,7 @@
 export const PANELS = [
   { id: 'data',      label: 'Data Explorer',    enabled: true  },
   { id: 'integrity', label: 'Integrity',        enabled: true  },
-  { id: 'eo',        label: 'EO Explorer',      enabled: false },
+  { id: 'eo',        label: 'EO Explorer',      enabled: true },
   { id: 'spatial',   label: 'Spatial Analysis', enabled: false },
 ];
 
@@ -122,6 +122,9 @@ export function createAppState() {
         ),
         visible: input.visible !== false,
         style: input.style || defaultStyle(this.layers.length),
+        // Raster layers carry their band/stretch choices here, so the render
+        // survives panel switches exactly as vector symbology does.
+        render: input.render || null,
       };
 
       rawData.set(id, input.data || null);
@@ -186,6 +189,15 @@ export function createAppState() {
       return layer.style;
     },
 
+    /** Merge a patch into a raster layer's render options. */
+    updateLayerRender(id, patch) {
+      const layer = this.getLayer(id);
+      if (!layer) return null;
+      layer.render = { ...(layer.render || {}), ...patch };
+      this.emit('layer:render', layer);
+      return layer.render;
+    },
+
     // ── diagnostics ───────────────────────────────────────────────────
 
     setDiagnostic(layerId, report) {
@@ -214,6 +226,14 @@ export function createAppState() {
 
     totalFeatures() {
       return this.layers.reduce((sum, l) => sum + (l.metadata.featureCount || 0), 0);
+    },
+
+    get vectorLayers() {
+      return this.layers.filter((l) => l.type === 'vector');
+    },
+
+    get rasterLayers() {
+      return this.layers.filter((l) => l.type === 'raster');
     },
 
     // ── ui state ──────────────────────────────────────────────────────

@@ -1,24 +1,590 @@
 /**
- * panel-eo-explorer.js — PLACEHOLDER (Phase 3 — EO Explorer).
+ * panel-eo-explorer.js — Phase 4: raster upload and band view.
  *
- * The tab exists and is disabled in Phase 1. When it lands it will read layers
- * from the shared app-state registry ($store.app.layers) — never its own copy.
+ * The observation deck. Where the Integrity panel is a lab report and the Data
+ * Explorer a bench, this is a signal panel: channels, gain, and a readout of
+ * what each band actually contains.
+ *
+ * Everything it shows comes from the shared registry — the raster's band
+ * arrays through store.layerData(id), its statistics from layer.metadata, its
+ * band and stretch choices from layer.render. Nothing is cached here, which is
+ * why the render survives a trip to another panel and back.
  */
+
+import { RASTER_EXTENSIONS, MAX_RASTER_BYTES } from '../core/raster-loader.js';
+import { ingestFiles } from '../core/ingest.js';
+import { mapManager, RAMP_NAMES } from '../map/map-manager.js';
+import { formatBytes } from '../core/vector-loader.js';
+
+/** Channel slots for composite mode, in the order the eye expects them. */
+const CHANNELS = [
+  { slot: 0, label: 'R', color: '#f87171' },
+  { slot: 1, label: 'G', color: '#4ade80' },
+  { slot: 2, label: 'B', color: '#60a5fa' },
+];
+
+/**
+ * Composite suggestions. Band *numbers* here are 1-based, as every sensor
+ * guide writes them; what they mean depends entirely on the sensor, which is
+ * why these are offered as suggestions and labelled with their band numbers
+ * rather than as facts about the file.
+ */
+function presetsFor(bandCount) {
+  if (bandCount < 4) return [];
+  const presets = [
+    { name: 'True colour', bands: [3, 2, 1], note: 'assumes 1=blue, 2=green, 3=red' },
+    { name: 'False colour', bands: [4, 3, 2], note: 'assumes 4=NIR — vegetation reads red' },
+  ];
+  if (bandCount >= 6) {
+    presets.push({ name: 'Agriculture', bands: [6, 5, 2], note: 'assumes SWIR in 5–6' });
+  }
+  return presets.filter((p) => p.bands.every((b) => b <= bandCount));
+}
+
+export function eoExplorerComponent(store) {
+  return {
+    selectedLayerId: null,
+    dragging: false,
+    busy: false,
+    open: { upload: true, info: true, channels: true, stretch: true },
+    channels: CHANNELS,
+    ramps: RAMP_NAMES,
+    maxLabel: formatBytes(MAX_RASTER_BYTES),
+    acceptList: RASTER_EXTENSIONS.join(','),
+    extensionHint: RASTER_EXTENSIONS.join(' · '),
+
+    init() {
+      // Follow the registry: show a raster the moment it arrives, however it
+      // was loaded — the Data Explorer's dropzone takes GeoTIFFs too — and let
+      // go of one that has been removed.
+      this.$watch('$store.app.layers.length', (count, previous) => {
+        const rasters = store.rasterLayers;
+        if (!rasters.length) { this.selectedLayerId = null; return; }
+
+        const newest = store.layers[store.layers.length - 1];
+        if (count > (previous ?? 0) && newest && newest.type === 'raster') {
+          this.selectedLayerId = newest.id;
+          return;
+        }
+        if (!rasters.some((l) => l.id === this.selectedLayerId)) {
+          this.selectedLayerId = rasters[rasters.length - 1].id;
+        }
+      });
+      const existing = store.rasterLayers;
+      if (existing.length) this.selectedLayerId = existing[existing.length - 1].id;
+    },
+
+    // ── registry reads ──
+    get rasters() { return store.rasterLayers; },
+    get layer() { return this.selectedLayerId ? store.getLayer(this.selectedLayerId) : null; },
+    get meta() { return this.layer ? this.layer.metadata : null; },
+    get render() { return (this.layer && this.layer.render) || {}; },
+    get bands() { return (this.meta && this.meta.bands) || []; },
+    get bandCount() { return this.bands.length; },
+    get presets() { return presetsFor(this.bandCount); },
+    get isRgb() { return this.render.mode === 'rgb'; },
+    get canComposite() { return this.bandCount >= 2; },
+
+    /** The band slots the stretch controls act on, in channel order. */
+    get activeChannels() {
+      if (!this.layer) return [];
+      if (this.isRgb) {
+        return CHANNELS.map((c) => ({
+          ...c,
+          bandIndex: (this.render.bands || [0, 1, 2])[c.slot] ?? 0,
+        }));
+      }
+      return [{ slot: 0, label: 'V', color: '#94a3b8', bandIndex: this.render.band ?? 0 }];
+    },
+
+    bandOf(index) { return this.bands[index] || { min: 0, max: 1, mean: 0, p2: 0, p98: 1 }; },
+
+    stretchFor(bandIndex) {
+      const entry = (this.render.stretch || [])[bandIndex];
+      if (entry) return entry;
+      const band = this.bandOf(bandIndex);
+      return { min: band.min, max: band.max };
+    },
+
+    // ── formatting ──
+    bytes(n) { return formatBytes(n); },
+    num(n) { return Number.isFinite(n) ? n.toLocaleString() : '—'; },
+
+    /** Band values span wildly different magnitudes; show what is readable. */
+    val(n) {
+      if (!Number.isFinite(n)) return '—';
+      const abs = Math.abs(n);
+      if (abs === 0) return '0';
+      if (abs >= 10000 || abs < 0.001) return n.toExponential(2);
+      if (Number.isInteger(n)) return String(n);
+      return n.toFixed(abs < 1 ? 4 : 2);
+    },
+
+    step(bandIndex) {
+      const band = this.bandOf(bandIndex);
+      const span = band.max - band.min;
+      if (!Number.isFinite(span) || span <= 0) return 1;
+      return span / 500;
+    },
+
+    get pixelLabel() {
+      const m = this.meta;
+      if (!m || !m.pixelSize) return '—';
+      const [x, y] = m.pixelSize;
+      const unit = m.pixelUnits === 'deg' ? '°' : ' m';
+      const fmt = (v) => (m.pixelUnits === 'deg' ? v.toFixed(6) : v.toFixed(2));
+      return `${fmt(x)}${unit} × ${fmt(y)}${unit}`;
+    },
+
+    get extentLabel() {
+      const b = this.meta && this.meta.bbox;
+      if (!b) return null;
+      return {
+        x: `${b[0].toFixed(5)} … ${b[2].toFixed(5)}`,
+        y: `${b[1].toFixed(5)} … ${b[3].toFixed(5)}`,
+      };
+    },
+
+    get stretchLabel() {
+      const source = this.render.stretchSource;
+      if (source === 'p2p98') return 'auto · 2–98%';
+      if (source === 'minmax') return 'full range';
+      return 'manual';
+    },
+
+    // ── upload ──
+    onDragOver(event) { event.preventDefault(); this.dragging = true; },
+    onDragLeave() { this.dragging = false; },
+    onDrop(event) {
+      event.preventDefault();
+      this.dragging = false;
+      if (event.dataTransfer && event.dataTransfer.files.length) this.handleFiles(event.dataTransfer.files);
+    },
+    onPick(event) {
+      if (event.target.files && event.target.files.length) this.handleFiles(event.target.files);
+      event.target.value = '';
+    },
+    async handleFiles(fileList) {
+      this.busy = true;
+      await ingestFiles(store, fileList, {
+        onLayer: (layer) => {
+          mapManager.fitToLayer(layer.id);
+          if (layer.type === 'raster') {
+            this.selectedLayerId = layer.id;
+            this.open.upload = false;
+          } else {
+            // A vector dropped here still belongs in the Data Explorer.
+            store.setActivePanel('data');
+          }
+        },
+      });
+      this.busy = false;
+    },
+
+    // ── layer actions ──
+    selectRaster(id) { this.selectedLayerId = id; },
+    zoomTo() { if (this.layer) mapManager.fitToLayer(this.layer.id, { padding: 40 }); },
+    toggleVisibility() { if (this.layer) store.toggleVisibility(this.layer.id); },
+    remove() { if (this.layer) store.removeLayer(this.layer.id); },
+
+    // ── render controls ──
+    setRender(patch) {
+      if (!this.layer) return;
+      store.updateLayerRender(this.layer.id, patch);
+    },
+
+    setMode(mode) {
+      if (mode === 'rgb' && !this.canComposite) return;
+      this.setRender({ mode });
+    },
+
+    setBand(index) { this.setRender({ band: index, mode: 'single' }); },
+
+    setChannel(slot, bandIndex) {
+      const bands = [...(this.render.bands || [0, 1, 2])];
+      bands[slot] = Number(bandIndex);
+      this.setRender({ bands, mode: 'rgb' });
+    },
+
+    /** Preset band numbers are 1-based; the render options are 0-based. */
+    applyPreset(preset) {
+      this.setRender({ mode: 'rgb', bands: preset.bands.map((n) => n - 1) });
+    },
+
+    presetActive(preset) {
+      if (!this.isRgb) return false;
+      const current = this.render.bands || [];
+      return preset.bands.every((n, i) => current[i] === n - 1);
+    },
+
+    setRamp(name) { this.setRender({ ramp: name }); },
+    setOpacity(value) { this.setRender({ opacity: Number(value) }); },
+
+    setStretch(bandIndex, key, value) {
+      const stretch = (this.render.stretch || []).map((s) => ({ ...s }));
+      while (stretch.length < this.bandCount) {
+        const band = this.bandOf(stretch.length);
+        stretch.push({ min: band.min, max: band.max });
+      }
+      stretch[bandIndex] = { ...stretch[bandIndex], [key]: Number(value) };
+      this.setRender({ stretch, stretchSource: 'manual' });
+    },
+
+    /**
+     * Clip to the 2nd–98th percentile — the standard first move in EO display.
+     * A few extreme pixels (sensor glint, a cloud, a nodata edge) routinely own
+     * most of a band's range, which leaves everything else crowded into a
+     * narrow grey band. Dropping the outer 2% at each end spends the whole
+     * 0–255 display range on the values that are actually in the scene.
+     */
+    autoStretch() {
+      const stretch = this.bands.map((b) => ({ min: b.p2, max: b.p98 }));
+      this.setRender({ stretch, stretchSource: 'p2p98' });
+    },
+
+    fullRange() {
+      const stretch = this.bands.map((b) => ({ min: b.min, max: b.max }));
+      this.setRender({ stretch, stretchSource: 'minmax' });
+    },
+  };
+}
 
 export function template() {
   return `
-<div class="flex flex-col gap-3 p-4">
-  <h2 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">EO Explorer</h2>
-  <div class="rounded-md border border-dashed border-ink-500 bg-ink-900/40 px-3 py-6 text-center">
-    <p class="text-xs font-medium text-slate-400">Phase 3 — EO Explorer</p>
-    <p class="mt-1 text-[11px] leading-relaxed text-slate-500">Search and load earth-observation imagery, compute spectral indices (NDVI, NDWI, NDBI) and render raster layers.</p>
-  </div>
-  <p class="text-[11px] text-slate-500">
-    Layers in the registry: <span class="font-mono text-slate-300" x-text="$store.app.layers.length"></span>
+<div x-data="eoExplorerPanel" class="flex flex-col">
+
+  <!-- ══ upload ═══════════════════════════════════════════════ -->
+  <button type="button" @click="open.upload = !open.upload"
+          class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+    <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">load raster</span>
+    <span class="h-px flex-1 bg-ink-600"></span>
+    <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.upload ? '–' : '+'"></span>
+  </button>
+
+  <section x-show="open.upload" class="px-4 py-3">
+    <div
+      @dragover="onDragOver($event)" @dragleave="onDragLeave()" @drop="onDrop($event)"
+      :class="dragging ? 'border-accent-500 bg-accent-500/10' : 'border-ink-500 hover:border-ink-500/80 hover:bg-ink-700/40'"
+      class="flex flex-col items-center gap-1.5 border border-dashed px-4 py-4 text-center transition-colors">
+      <svg class="h-5 w-5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="3" width="18" height="18" rx="1" />
+        <path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke-opacity="0.55" />
+      </svg>
+      <p class="text-xs text-slate-300">
+        Drop a GeoTIFF, or
+        <label class="cursor-pointer font-medium text-accent-400 underline decoration-dotted hover:text-accent-300">
+          browse
+          <input type="file" class="hidden" multiple :accept="acceptList" @change="onPick($event)" />
+        </label>
+      </p>
+      <p class="font-mono text-[9px] leading-relaxed text-slate-600">
+        <span x-text="extensionHint"></span> · max <span x-text="maxLabel"></span>
+      </p>
+    </div>
+
+    <div x-show="$store.app.uploadStatus.state === 'loading'"
+         class="mt-2 flex items-center gap-2 border border-accent-500/30 bg-accent-500/10 px-3 py-2 text-xs text-accent-300">
+      <svg class="h-3.5 w-3.5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round" />
+      </svg>
+      <span class="truncate" x-text="$store.app.uploadStatus.message"></span>
+    </div>
+
+    <div x-show="$store.app.uploadStatus.state === 'error'"
+         class="mt-2 border-l-2 border-rose-500 bg-rose-500/[0.08] py-1.5 pl-2 pr-2">
+      <div class="flex items-start justify-between gap-2">
+        <p class="text-[11px] font-medium leading-snug text-rose-200" x-text="$store.app.uploadStatus.message"></p>
+        <button type="button" @click="$store.app.resetUploadStatus()"
+                class="shrink-0 font-mono text-[9px] uppercase tracking-[0.14em] text-rose-300/60 hover:text-rose-200">dismiss</button>
+      </div>
+      <p x-show="$store.app.uploadStatus.detail?.hint" class="mt-0.5 text-[10px] leading-relaxed text-rose-200/70"
+         x-text="$store.app.uploadStatus.detail?.hint"></p>
+      <p class="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-rose-300/50" x-text="$store.app.uploadStatus.errorCode"></p>
+    </div>
+  </section>
+
+  <p x-show="!rasters.length" class="border-t border-ink-600 px-4 py-5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
+    no raster loaded
   </p>
+
+  <!-- ══ raster selector (only with more than one) ═════════════ -->
+  <div x-show="rasters.length > 1" class="flex flex-wrap gap-1 border-t border-ink-600 px-4 py-2">
+    <template x-for="r in rasters" :key="r.id">
+      <button type="button" @click="selectRaster(r.id)"
+              :class="r.id === selectedLayerId ? 'border-accent-500/60 bg-accent-500/10 text-accent-200' : 'border-ink-500 text-slate-400 hover:text-slate-200'"
+              class="max-w-[10rem] truncate border px-1.5 py-0.5 font-mono text-[10px]" x-text="r.name"></button>
+    </template>
+  </div>
+
+  <template x-if="layer">
+    <div>
+
+      <!-- ══ raster info ════════════════════════════════════════ -->
+      <button type="button" @click="open.info = !open.info"
+              class="flex w-full items-center gap-2 border-y border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">raster</span>
+        <span class="h-px flex-1 bg-ink-600"></span>
+        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.info ? '–' : '+'"></span>
+      </button>
+
+      <section x-show="open.info" class="relative border-b border-ink-600 px-4 py-3.5">
+        <span class="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-ink-500"></span>
+        <span class="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-ink-500"></span>
+        <span class="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-ink-500"></span>
+        <span class="pointer-events-none absolute bottom-1.5 right-1.5 h-2 w-2 border-b border-r border-ink-500"></span>
+
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">dimensions</p>
+            <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50"
+               x-text="num(meta.width) + ' × ' + num(meta.height)"></p>
+          </div>
+          <div class="shrink-0 text-right">
+            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">bands</p>
+            <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50" x-text="meta.bandCount"></p>
+          </div>
+        </div>
+
+        <dl class="mt-3 grid grid-cols-[4.75rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[10px]">
+          <dt class="uppercase tracking-[0.12em] text-slate-600">crs</dt>
+          <dd :class="meta.crs === 'UNRESOLVED' ? 'text-amber-400' : 'text-slate-300'" x-text="meta.crs"></dd>
+          <dt class="uppercase tracking-[0.12em] text-slate-600">pixel</dt>
+          <dd class="text-slate-300" x-text="pixelLabel"></dd>
+          <dt class="uppercase tracking-[0.12em] text-slate-600">type</dt>
+          <dd class="text-slate-300">
+            <span x-text="meta.dataType"></span>
+            <span class="text-slate-600" x-text="meta.nodata !== null && meta.nodata !== undefined ? ' · nodata ' + meta.nodata : ' · no nodata'"></span>
+          </dd>
+          <template x-if="extentLabel">
+            <dt class="uppercase tracking-[0.12em] text-slate-600">extent x</dt>
+          </template>
+          <template x-if="extentLabel">
+            <dd class="text-slate-300" x-text="extentLabel.x"></dd>
+          </template>
+          <template x-if="extentLabel">
+            <dt class="uppercase tracking-[0.12em] text-slate-600">extent y</dt>
+          </template>
+          <template x-if="extentLabel">
+            <dd class="text-slate-300" x-text="extentLabel.y"></dd>
+          </template>
+          <dt class="uppercase tracking-[0.12em] text-slate-600">source</dt>
+          <dd class="truncate text-slate-300" x-text="meta.formatLabel + ' · ' + bytes(meta.fileSize)"></dd>
+        </dl>
+
+        <p x-show="meta.bboxApproximate" class="mt-2 font-mono text-[9px] leading-relaxed text-amber-400/80">
+          Placed from reprojected corners — a projected grid is not axis-aligned in lon/lat, so the fit is approximate.
+        </p>
+        <p x-show="meta.downsampled" class="mt-2 font-mono text-[9px] leading-relaxed text-amber-400/80">
+          Preview at <span x-text="num(meta.width) + '×' + num(meta.height)"></span>,
+          downsampled from <span x-text="num(meta.sourceWidth) + '×' + num(meta.sourceHeight)"></span>.
+        </p>
+
+        <!-- per-band readout -->
+        <div class="mt-3">
+          <div class="flex items-center gap-2 pb-1">
+            <span class="font-mono text-[9px] uppercase tracking-[0.18em] text-slate-600">band statistics</span>
+            <span class="h-px flex-1 bg-ink-600"></span>
+            <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-700">min · max · mean</span>
+          </div>
+          <ul class="divide-y divide-ink-700/70 border-y border-ink-700/70">
+            <template x-for="b in bands" :key="b.index">
+              <li class="flex items-baseline gap-2 py-[3px] font-mono text-[10px]"
+                  :class="activeChannels.some(c => c.bandIndex === b.index) ? 'text-slate-200' : 'text-slate-500'">
+                <span class="w-6 shrink-0" :class="activeChannels.some(c => c.bandIndex === b.index) ? 'text-accent-400' : 'text-slate-600'"
+                      x-text="'B' + (b.index + 1)"></span>
+                <span class="flex-1 text-right" x-text="val(b.min)"></span>
+                <span class="flex-1 text-right" x-text="val(b.max)"></span>
+                <span class="flex-1 text-right text-slate-500" x-text="val(b.mean)"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+            From every <span x-text="bands[0]?.stride"></span><span x-text="bands[0]?.stride === 1 ? ' pixel' : 'th pixel'"></span>
+            (<span x-text="num(bands[0]?.sampled)"></span> samples), nodata excluded.
+          </p>
+        </div>
+
+        <div x-show="(meta.warnings || []).length" class="mt-2 space-y-0.5">
+          <template x-for="w in (meta.warnings || [])" :key="w">
+            <p class="border-l-2 border-amber-500/60 py-0.5 pl-2 text-[10px] leading-snug text-amber-300/80" x-text="w"></p>
+          </template>
+        </div>
+
+        <div class="mt-3 flex gap-1.5">
+          <button type="button" @click="zoomTo()"
+                  class="border border-ink-500 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-300 hover:bg-ink-700">zoom to</button>
+          <button type="button" @click="toggleVisibility()"
+                  class="border border-ink-500 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                  :class="layer.visible ? 'text-slate-300 hover:bg-ink-700' : 'border-ink-600 text-slate-600'"
+                  x-text="layer.visible ? 'visible' : 'hidden'"></button>
+          <span class="flex-1"></span>
+          <button type="button" @click="remove()"
+                  class="border border-ink-600 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600 hover:border-rose-500/50 hover:text-rose-300">remove</button>
+        </div>
+      </section>
+
+      <!-- ══ channels ═══════════════════════════════════════════ -->
+      <button type="button" @click="open.channels = !open.channels"
+              class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">channels</span>
+        <span class="h-px flex-1 bg-ink-600"></span>
+        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80"
+              x-text="isRgb ? 'rgb ' + render.bands.map(b => b + 1).join('·') : 'band ' + ((render.band ?? 0) + 1)"></span>
+        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.channels ? '–' : '+'"></span>
+      </button>
+
+      <section x-show="open.channels" class="border-b border-ink-600 px-4 py-3">
+        <div class="grid grid-cols-2 gap-px bg-ink-600">
+          <button type="button" @click="setMode('single')"
+                  :class="!isRgb ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                  class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">single band</button>
+          <button type="button" @click="setMode('rgb')" :disabled="!canComposite"
+                  :class="isRgb ? 'bg-ink-700 text-accent-300' : (canComposite ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
+                  class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">rgb composite</button>
+        </div>
+
+        <!-- single band: a row of channel switches -->
+        <div x-show="!isRgb" class="mt-3">
+          <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">band</p>
+          <div class="mt-1 flex flex-wrap gap-px bg-ink-600">
+            <template x-for="b in bands" :key="b.index">
+              <button type="button" @click="setBand(b.index)"
+                      :class="(render.band ?? 0) === b.index ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                      class="relative min-w-[2.6rem] px-2 py-1.5 font-mono text-[10px]">
+                <span x-text="'B' + (b.index + 1)"></span>
+                <span class="absolute inset-x-0 bottom-0 h-[2px]"
+                      :class="(render.band ?? 0) === b.index ? 'bg-accent-500' : 'bg-transparent'"></span>
+              </button>
+            </template>
+          </div>
+
+          <p class="mt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">colour ramp</p>
+          <div class="mt-1 flex gap-px bg-ink-600">
+            <template x-for="r in ramps" :key="r">
+              <button type="button" @click="setRamp(r)"
+                      :class="(render.ramp || 'gray') === r ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                      class="flex-1 px-1 py-1 font-mono text-[9px] uppercase tracking-[0.1em]">
+                <span x-text="r"></span>
+                <span class="mt-1 block h-1 w-full"
+                      :style="r === 'gray' ? 'background:linear-gradient(90deg,#000,#fff)'
+                            : r === 'viridis' ? 'background:linear-gradient(90deg,#440154,#31688e,#35b779,#fde725)'
+                            : r === 'magma' ? 'background:linear-gradient(90deg,#000004,#51127c,#b73779,#fcfdbf)'
+                            : 'background:linear-gradient(90deg,#000004,#781c6d,#ed6925,#fcffa4)'"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <!-- rgb composite: three channel assignments -->
+        <div x-show="isRgb" class="mt-3 space-y-1">
+          <template x-for="c in channels" :key="c.slot">
+            <div class="flex items-center gap-2">
+              <span class="w-4 shrink-0 text-center font-mono text-[11px] font-semibold" :style="'color:' + c.color" x-text="c.label"></span>
+              <span class="h-3 w-[2px] shrink-0" :style="'background:' + c.color"></span>
+              <select @change="setChannel(c.slot, $event.target.value)"
+                      class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                <template x-for="b in bands" :key="b.index">
+                  <option :value="b.index" :selected="(render.bands || [])[c.slot] === b.index"
+                          x-text="'Band ' + (b.index + 1) + '   ' + val(b.min) + ' – ' + val(b.max)"></option>
+                </template>
+              </select>
+            </div>
+          </template>
+
+          <div x-show="presets.length" class="pt-2">
+            <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">suggested composites</p>
+            <div class="mt-1 flex flex-wrap gap-1">
+              <template x-for="p in presets" :key="p.name">
+                <button type="button" @click="applyPreset(p)" :title="p.note"
+                        :class="presetActive(p) ? 'border-accent-500/60 bg-accent-500/10 text-accent-200' : 'border-ink-500 text-slate-400 hover:text-slate-200'"
+                        class="border px-1.5 py-0.5 font-mono text-[10px]">
+                  <span x-text="p.name"></span>
+                  <span class="text-slate-600" x-text="' (' + p.bands.join(',') + ')'"></span>
+                </button>
+              </template>
+            </div>
+            <p class="mt-1 font-mono text-[9px] leading-relaxed text-slate-600">
+              Suggestions only — which band holds red or NIR depends on the sensor, and the file does not say.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ stretch ════════════════════════════════════════════ -->
+      <button type="button" @click="open.stretch = !open.stretch"
+              class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">stretch</span>
+        <span class="h-px flex-1 bg-ink-600"></span>
+        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80" x-text="stretchLabel"></span>
+        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.stretch ? '–' : '+'"></span>
+      </button>
+
+      <section x-show="open.stretch" class="border-b border-ink-600 px-4 py-3">
+        <div class="flex gap-1.5">
+          <button type="button" @click="autoStretch()"
+                  class="flex-1 border border-accent-500/50 bg-accent-500/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20">
+            auto-stretch 2–98%
+          </button>
+          <button type="button" @click="fullRange()"
+                  class="border border-ink-500 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-300 hover:bg-ink-700">
+            full range
+          </button>
+        </div>
+
+        <div class="mt-3 space-y-3">
+          <template x-for="c in activeChannels" :key="c.slot">
+            <div>
+              <div class="flex items-baseline gap-2">
+                <span class="font-mono text-[10px] font-semibold" :style="'color:' + c.color" x-text="c.label"></span>
+                <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600" x-text="'band ' + (c.bandIndex + 1)"></span>
+                <span class="h-px flex-1 bg-ink-700"></span>
+                <span class="font-mono text-[9px] text-slate-500"
+                      x-text="'data ' + val(bandOf(c.bandIndex).min) + ' – ' + val(bandOf(c.bandIndex).max)"></span>
+              </div>
+
+              <label class="mt-1 flex items-center gap-2">
+                <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">min</span>
+                <input type="range"
+                       :min="bandOf(c.bandIndex).min" :max="bandOf(c.bandIndex).max" :step="step(c.bandIndex)"
+                       :value="stretchFor(c.bandIndex).min"
+                       @input="setStretch(c.bandIndex, 'min', $event.target.value)"
+                       class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="val(stretchFor(c.bandIndex).min)"></span>
+              </label>
+
+              <label class="mt-0.5 flex items-center gap-2">
+                <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">max</span>
+                <input type="range"
+                       :min="bandOf(c.bandIndex).min" :max="bandOf(c.bandIndex).max" :step="step(c.bandIndex)"
+                       :value="stretchFor(c.bandIndex).max"
+                       @input="setStretch(c.bandIndex, 'max', $event.target.value)"
+                       class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="val(stretchFor(c.bandIndex).max)"></span>
+              </label>
+            </div>
+          </template>
+        </div>
+
+        <label class="mt-3 flex items-center gap-2 border-t border-ink-700 pt-2">
+          <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">opacity</span>
+          <input type="range" min="0" max="1" step="0.05" :value="render.opacity ?? 1"
+                 @input="setOpacity($event.target.value)"
+                 class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+          <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400" x-text="Number(render.opacity ?? 1).toFixed(2)"></span>
+        </label>
+
+        <p class="mt-2 font-mono text-[9px] leading-relaxed text-slate-600">
+          Display scaling only — the band values themselves are untouched.
+        </p>
+      </section>
+
+    </div>
+  </template>
 </div>`;
 }
 
-export function register() {}
+export function register(Alpine, store) {
+  Alpine.data('eoExplorerPanel', () => eoExplorerComponent(store));
+}
 
 export default { template, register, id: 'eo' };

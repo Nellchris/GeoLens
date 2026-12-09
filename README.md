@@ -4,8 +4,8 @@ A client-side geospatial workbench. Everything — parsing, geometry, rendering 
 runs in the browser; there is no backend and no build step, so the `src/` folder
 can be served as-is from GitHub Pages.
 
-**Status: Phase 3 complete** — the vector workflow is finished: load, inspect,
-validate, style, export.
+**Status: Phase 4 complete** — the vector workflow is finished (load, inspect,
+validate, style, export) and rasters now load, render and stretch.
 
 ## Run it
 
@@ -91,6 +91,46 @@ The Data Explorer now covers the whole vector workflow.
   Exports reflect the layer as it stands, including Integrity repairs — which
   now replace the layer's geometry rather than only landing in a download.
 
+## What Phase 4 adds
+
+GeoTIFFs load through the same upload flow as vectors and render on the map
+from a canvas composite, with the EO Explorer driving bands and contrast.
+
+- **raster-loader.js**: parses with geotiff.js, keeps one typed array per band
+  out of Alpine's proxy, and reports dimensions, band count, pixel size, CRS,
+  nodata and per-band statistics. The cap is 50 MB, checked at file-select
+  before a byte is read. Past 4000×4000 px the file still loads, but it is
+  read downsampled — geotiff.js resamples on read, so the full-size arrays are
+  never allocated — and the panel says so.
+- **Band statistics** come from a strided sample rather than every pixel.
+  Display scaling only needs the shape of the distribution, and the
+  2nd/98th-percentile cut that auto-stretch uses is just as good from every
+  Nth pixel.
+- **EO Explorer**: an instrument block for the raster itself, channel switches
+  for single-band view (with grey, viridis, magma and inferno ramps), three
+  channel assignments for RGB composites, and sensor-dependent composite
+  suggestions once a file has four or more bands — labelled as suggestions,
+  because nothing in a GeoTIFF says which band is red.
+- **Contrast**: per-channel min/max sliders, an auto-stretch that clips to the
+  2nd–98th percentile, and a full-range button to go back. The default is full
+  range, which is honest and often flat: a handful of saturated pixels can own
+  most of a band's range. Auto-stretch is the fix, and the difference is the
+  point.
+- **Placement**: the raster is drawn as an image source pinned to its lon/lat
+  corners. A projected file has its corners reprojected, which is an
+  approximation — a projected grid is not axis-aligned in WGS 84 — and the
+  panel says when that is what happened rather than implying an exact fit.
+- Render state (mode, bands, stretch, ramp, opacity) lives on the layer in the
+  registry, so it survives panel switches exactly as vector symbology does.
+
+### Raster performance
+
+The canvas composite is comfortable to about 4000×4000 px. Beyond that the
+loader shows a downsampled preview and says so. Each band or stretch change
+re-encodes the canvas as a PNG for MapLibre: imperceptible at 256 px, about a
+second at the ceiling, which is why changes are debounced rather than applied
+per mouse-move. Tiled rendering and workers are out of scope for this phase.
+
 ## Architecture
 
 ```
@@ -102,6 +142,8 @@ src/
     vector-loader.js      File -> { geojson, metadata }, size cap, per-format errors
     geometry-validator.js validateGeometry / fixGeometry + the issue catalogue
     attributes.js         profiling, sorting, categories, CSV/GeoJSON export
+    raster-loader.js      GeoTIFF parsing, band statistics, placement
+    ingest.js             routes an uploaded file to the right loader
     crs-utils.js          detectCRS, checkAxisSwap, reproject, swapAxes, bbox
     raster-loader.js      placeholder — Phase 3
     spectral-indices.js   placeholder — Phase 3
@@ -171,6 +213,20 @@ python fixtures/make-fixtures.py
 | `integrity-bng-27700.geojson` | declared EPSG:27700 with eastings/northings |
 | `attributes-mixed.geojson` | ragged attributes, a mixed-type field, numeric values that sort differently as text |
 | `large-points-640.geojson` | 640 points, for the pagination path |
+| `eo-4band-256.tif` | 4-band 256×256 GeoTIFF over Rome, WGS 84, nodata border, saturated outliers |
+| `eo-singleband-256.tif` | single-band 256×256 GeoTIFF over west London |
+| `eo-webmercator-128.tif` | 3-band EPSG:3857 GeoTIFF, for the reprojected-placement path |
+
+The GeoTIFFs are written byte by byte by `make-fixtures.py` — header, IFD tags
+and pixels — so no GDAL or rasterio is needed to regenerate them. Two more are
+generated on demand, and git-ignored because of their size:
+
+```powershell
+python fixtures/make-fixtures.py --oversize-raster fixtures/oversize-4200.tif --over-cap-raster fixtures/over-cap-51mb.tif
+```
+
+The first is 4200×4200 px, for the soft-limit path; the second is 51 MB, for
+the rejection path.
 
 For the size cap, pass `--big <path>` to write a >25 MB GeoJSON.
 

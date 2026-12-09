@@ -7,3 +7,7 @@ desktop.ini
 # Generated oversize test data (see fixtures/make-fixtures.py --big)
 *.big.geojson
 fixtures/huge*.geojson
+
+# oversize raster fixtures, generated on demand by make-fixtures.py
+fixtures/oversize-*.tif
+fixtures/over-cap-*.tif

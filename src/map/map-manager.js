@@ -9,6 +9,7 @@
 import { getLayerData, FILL_OPACITY_RATIO } from '../app-state.js';
 import { renderKindsFor, eachPart } from '../core/geometry-validator.js';
 import { bboxFromGeoJson } from '../core/crs-utils.js';
+import { defaultRenderOptions } from '../core/raster-loader.js';
 
 /**
  * Free raster basemaps. Both need attribution (set below) and are fine for
@@ -36,6 +37,8 @@ export const BASEMAPS = {
 export const DEFAULT_BASEMAP = 'osm';
 
 const SOURCE_PREFIX = 'geolens-src-';
+/** Milliseconds between raster re-renders while a control is being dragged. */
+const RASTER_RENDER_INTERVAL = 90;
 const LAYER_PREFIX = 'geolens-lyr-';
 
 /** Diagnostic overlay ids — one set, repointed at whichever layer is selected. */
@@ -143,12 +146,23 @@ export class MapManager {
       className: 'geolens-popup',
     });
 
-    this.map.on('load', () => {
+    // Ready means "the style is parsed, so sources and layers can be added".
+    //
+    // The obvious event for that is 'load', but MapLibre withholds it until
+    // the first screenful of tiles has arrived as well — so one hanging
+    // basemap tile leaves every uploaded layer stuck in the queue, unrendered,
+    // on a map that otherwise looks fine. 'style.load' fires as soon as the
+    // style document itself is ready, which is the condition that actually
+    // matters here. Both are wired up; whichever comes first wins.
+    const markReady = () => {
+      if (this.ready) return;
       this.ready = true;
       this.map.resize();
       const pending = this.queue.splice(0);
       for (const fn of pending) fn();
-    });
+    };
+    this.map.on('style.load', markReady);
+    this.map.on('load', markReady);
 
     // The container is laid out by Tailwind/flex and by the surrounding app
     // chrome, both of which can settle after the map is constructed. Watching
@@ -178,6 +192,7 @@ export class MapManager {
       else if (event === 'layer:remove') this.removeLayer(layer.id);
       else if (event === 'layer:visibility') this.setVisibility(layer.id, layer.visible);
       else if (event === 'layer:style') this.applyStyle(layer.id);
+      else if (event === 'layer:render') this.updateRasterRender(layer.id, layer.render || {});
       else if (event === 'layer:data') {
         this.refreshLayer(layer.id);
         if (this.highlight && this.highlight.layerId === layer.id) this.clearHighlight();
@@ -192,7 +207,12 @@ export class MapManager {
    * @param {{id,name,type,metadata,style,visible}} layer
    */
   addLayer(layer) {
-    if (!layer || layer.type !== 'vector') return;
+    if (!layer) return;
+    if (layer.type === 'raster') {
+      this.whenReady(() => this._addRasterNow(layer));
+      return;
+    }
+    if (layer.type !== 'vector') return;
     this.whenReady(() => this._addLayerNow(layer));
   }
 
@@ -330,11 +350,136 @@ export class MapManager {
     this.map.on('mouseleave', maplibreLayerId, () => { this.map.getCanvas().style.cursor = ''; });
   }
 
+  // ── Rasters ───────────────────────────────────────────────────────────
+  //
+  // A single-file raster is composited into a canvas and shown through an
+  // image source, positioned by its lon/lat corners. Band and stretch changes
+  // rewrite the canvas pixels and hand the new picture to the same source —
+  // the source and layer are created once and never replaced.
+  //
+  // One MapLibre quirk cost an afternoon and is worth recording: a raster
+  // layer drawn with 'raster-resampling': 'nearest' renders solid black from
+  // an image source in 4.7.1, verified side by side against the identical
+  // image without it. Nearest is the honest filter for pixel data, so it is
+  // the first thing to put back when that is fixed upstream.
+
+  _addRasterNow(layer) {
+    if (!this.map || this.rendered.has(layer.id)) return;
+
+    const raster = getLayerData(layer.id) || layer.data;
+    if (!raster || !raster.bands || !raster.bands.length) return;
+
+    const bbox = (layer.metadata && layer.metadata.bbox) || raster.bbox;
+    if (!bbox) return;   // nothing to position it by; the loader has warned
+
+    const canvas = document.createElement('canvas');
+    canvas.width = raster.width;
+    canvas.height = raster.height;
+
+    // Band stats ride along so the compositor can fall back to full range.
+    raster.stats = (layer.metadata && layer.metadata.bands) || null;
+    const render = layer.render || defaultRenderOptions(layer.metadata);
+    renderRasterToCanvas(canvas, raster, render);
+
+    const [west, south, east, north] = bbox;
+    const sourceId = this.sourceId(layer.id);
+    const maplibreLayerId = `${LAYER_PREFIX}${layer.id}-raster`;
+    const coordinates = [[west, north], [east, north], [east, south], [west, south]];
+
+    this.map.addSource(sourceId, {
+      type: 'image',
+      url: canvas.toDataURL('image/png'),
+      coordinates,
+    });
+
+    this.map.addLayer({
+      id: maplibreLayerId,
+      type: 'raster',
+      source: sourceId,
+      layout: { visibility: layer.visible === false ? 'none' : 'visible' },
+      paint: {
+        'raster-opacity': render.opacity ?? 1,
+        'raster-fade-duration': 0,
+      },
+    }, this._firstVectorLayerId());
+
+    this.rendered.set(layer.id, {
+      layer,
+      maplibreLayerIds: [maplibreLayerId],
+      kind: 'raster',
+      canvas,
+      raster,
+      coordinates,
+    });
+  }
+
+  /**
+   * Rasters go under vector layers, so an uploaded outline stays visible on
+   * top of the imagery it describes.
+   */
+  _firstVectorLayerId() {
+    for (const entry of this.rendered.values()) {
+      if (entry.kind === 'raster') continue;
+      const first = entry.maplibreLayerIds[0];
+      if (first && this.map.getLayer(first)) return first;
+    }
+    return undefined;
+  }
+
+  /**
+   * Re-render a raster with different bands, stretch or ramp.
+   *
+   * @param {string} layerId registry id
+   * @param {object} render  { mode, band, bands, stretch, ramp, opacity }
+   */
+  updateRasterRender(layerId, render) {
+    this.whenReady(() => {
+      const entry = this.rendered.get(layerId);
+      if (!entry || entry.kind !== 'raster') return;
+
+      entry.pendingRender = render;
+      if (entry.renderTimer) return;
+
+      // Leading edge first, so a single click feels immediate, then a trailing
+      // pass picks up whatever the last drag event left behind.
+      this._applyRasterRender(entry);
+      entry.renderTimer = setTimeout(() => {
+        entry.renderTimer = null;
+        if (entry.pendingRender) this._applyRasterRender(entry);
+      }, RASTER_RENDER_INTERVAL);
+    });
+  }
+
+  _applyRasterRender(entry) {
+    const render = entry.pendingRender;
+    if (!render) return;
+    entry.pendingRender = null;
+
+    renderRasterToCanvas(entry.canvas, entry.raster, render);
+
+    const maplibreLayerId = entry.maplibreLayerIds[0];
+    if (maplibreLayerId && this.map.getLayer(maplibreLayerId)) {
+      this.map.setPaintProperty(maplibreLayerId, 'raster-opacity', render.opacity ?? 1);
+    }
+
+    const source = this.map.getSource(this.sourceId(entry.layer.id));
+    if (source && typeof source.updateImage === 'function') {
+      source.updateImage({ url: entry.canvas.toDataURL('image/png') });
+    }
+  }
+
+  /** The canvas a raster is composited into — for tests and screenshots. */
+  rasterCanvas(layerId) {
+    const entry = this.rendered.get(layerId);
+    return entry && entry.kind === 'raster' ? entry.canvas : null;
+  }
+
   /** Remove a layer and its source by registry id. */
   removeLayer(id) {
     this.whenReady(() => {
       const entry = this.rendered.get(id);
       if (!entry) return;
+      if (entry.renderTimer) { clearTimeout(entry.renderTimer); entry.renderTimer = null; }
       for (const maplibreLayerId of entry.maplibreLayerIds) {
         if (this.map.getLayer(maplibreLayerId)) this.map.removeLayer(maplibreLayerId);
       }
@@ -466,6 +611,8 @@ export class MapManager {
 
   /** Repaint one layer from its current symbology. */
   applyStyle(layerId) {
+    const rasterEntry = this.rendered.get(layerId);
+    if (rasterEntry && rasterEntry.kind === 'raster') return;
     this.whenReady(() => {
       const entry = this.rendered.get(layerId);
       if (!entry) return;
@@ -892,3 +1039,147 @@ function escapeHtml(value) {
 
 /** Single instance shared by the app. */
 export const mapManager = new MapManager();
+
+// ── Raster compositing ──────────────────────────────────────────────────────
+
+/**
+ * Colour ramps for single-band display, as 256-entry lookup tables.
+ *
+ * Viridis is the default for a reason: it is perceptually uniform, so equal
+ * steps in pixel value look like equal steps in colour, and it survives
+ * greyscale printing and the common forms of colour blindness. Grey is kept
+ * because for a single band it is the honest default — no colour implies a
+ * classification that isn't there.
+ */
+const RAMP_ANCHORS = {
+  viridis: [
+    [68, 1, 84], [72, 40, 120], [62, 74, 137], [49, 104, 142], [38, 130, 142],
+    [31, 158, 137], [53, 183, 121], [109, 205, 89], [180, 222, 44], [253, 231, 37],
+  ],
+  magma: [
+    [0, 0, 4], [28, 16, 68], [79, 18, 123], [129, 37, 129], [181, 54, 122],
+    [229, 80, 100], [251, 135, 97], [254, 194, 135], [252, 253, 191],
+  ],
+  inferno: [
+    [0, 0, 4], [31, 12, 72], [85, 15, 109], [136, 34, 106], [186, 54, 85],
+    [227, 89, 51], [249, 140, 10], [249, 201, 50], [252, 255, 164],
+  ],
+};
+
+const rampCache = new Map();
+
+export function colorRamp(name) {
+  if (name === 'gray' || !RAMP_ANCHORS[name]) return null;
+  if (rampCache.has(name)) return rampCache.get(name);
+
+  const anchors = RAMP_ANCHORS[name];
+  const lut = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i += 1) {
+    const t = (i / 255) * (anchors.length - 1);
+    const lo = Math.floor(t);
+    const hi = Math.min(anchors.length - 1, lo + 1);
+    const f = t - lo;
+    for (let c = 0; c < 3; c += 1) {
+      lut[i * 3 + c] = Math.round(anchors[lo][c] + (anchors[hi][c] - anchors[lo][c]) * f);
+    }
+  }
+  rampCache.set(name, lut);
+  return lut;
+}
+
+export const RAMP_NAMES = ['gray', 'viridis', 'magma', 'inferno'];
+
+/** Clamp a band value into 0–255 for the given display range. */
+function scaler(min, max) {
+  const span = max - min;
+  if (!Number.isFinite(span) || span === 0) {
+    // A flat band: show it mid-grey rather than as a divide-by-zero.
+    return () => 128;
+  }
+  const k = 255 / span;
+  return (v) => {
+    const scaled = (v - min) * k;
+    return scaled <= 0 ? 0 : scaled >= 255 ? 255 : scaled;
+  };
+}
+
+function rangeFor(render, bandIndex, fallbackBands) {
+  const entry = render.stretch && render.stretch[bandIndex];
+  if (entry && Number.isFinite(entry.min) && Number.isFinite(entry.max)) return entry;
+  const band = fallbackBands && fallbackBands[bandIndex];
+  if (band) return { min: band.min, max: band.max };
+  return { min: 0, max: 255 };
+}
+
+/**
+ * Composite band data into a canvas: one band through a ramp, or three bands
+ * as RGB. Nodata and non-finite pixels are written transparent, so the
+ * basemap shows through the raster's blank edges instead of a black frame.
+ *
+ * @param {HTMLCanvasElement} canvas sized to the raster
+ * @param {{width,height,bands,nodata}} raster
+ * @param {{mode,band,bands,stretch,ramp}} render
+ */
+export function renderRasterToCanvas(canvas, raster, render = {}) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const { width, height, bands } = raster;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+
+  const pixels = width * height;
+  const image = ctx.createImageData(width, height);
+  const out = image.data;
+  const nodata = raster.nodata;
+  const hasNodata = nodata !== null && nodata !== undefined && Number.isFinite(nodata);
+  const mode = render.mode === 'rgb' && bands.length >= 2 ? 'rgb' : 'single';
+
+  if (mode === 'rgb') {
+    const picks = (render.bands || [0, 1, 2]).map((i) => Math.min(bands.length - 1, Math.max(0, i | 0)));
+    const [rB, gB, bB] = picks.map((i) => bands[i]);
+    const [rR, gR, bR] = picks.map((i) => rangeFor(render, i, raster.stats));
+    const rScale = scaler(rR.min, rR.max);
+    const gScale = scaler(gR.min, gR.max);
+    const bScale = scaler(bR.min, bR.max);
+
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
+      const rv = rB[i];
+      const gv = gB[i];
+      const bv = bB[i];
+      const blank = (!Number.isFinite(rv) && !Number.isFinite(gv) && !Number.isFinite(bv))
+        || (hasNodata && rv === nodata && gv === nodata && bv === nodata);
+      if (blank) { out[p + 3] = 0; continue; }
+      out[p] = rScale(rv);
+      out[p + 1] = gScale(gv);
+      out[p + 2] = bScale(bv);
+      out[p + 3] = 255;
+    }
+  } else {
+    const index = Math.min(bands.length - 1, Math.max(0, (render.band ?? 0) | 0));
+    const values = bands[index];
+    const range = rangeFor(render, index, raster.stats);
+    const scale = scaler(range.min, range.max);
+    const lut = colorRamp(render.ramp || 'gray');
+
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
+      const v = values[i];
+      if (!Number.isFinite(v) || (hasNodata && v === nodata)) { out[p + 3] = 0; continue; }
+      const g = scale(v);
+      if (lut) {
+        const slot = (g | 0) * 3;
+        out[p] = lut[slot];
+        out[p + 1] = lut[slot + 1];
+        out[p + 2] = lut[slot + 2];
+      } else {
+        out[p] = g;
+        out[p + 1] = g;
+        out[p + 2] = g;
+      }
+      out[p + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(image, 0, 0);
+  return image;
+}

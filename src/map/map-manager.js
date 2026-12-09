@@ -115,6 +115,8 @@ export class MapManager {
     this.compare = { active: false, leftId: null, rightId: null, split: 0.5 };
     this.swipe = null;              // the divider overlay, while compare is on
     this.onCompareSplit = null;     // set by the EO Explorer
+
+    this.picking = null;            // the click handler while picking points
   }
 
   /**
@@ -276,6 +278,7 @@ export class MapManager {
           'line-color': paint.color,
           'line-width': paint.strokeWidth + 0.4,
           'line-opacity': paint.lineOpacity,
+          ...(paint.dash ? { 'line-dasharray': paint.dash } : {}),
         },
       });
     }
@@ -290,6 +293,7 @@ export class MapManager {
           'line-color': paint.color,
           'line-width': paint.strokeWidth,
           'line-opacity': paint.lineOpacity,
+          ...(paint.dash ? { 'line-dasharray': paint.dash } : {}),
         },
       });
     }
@@ -776,6 +780,87 @@ export class MapManager {
     this.swipe = null;
   }
 
+  // ── Measuring ────────────────────────────────────────────
+
+  /**
+   * Let the user click positions on the map.
+   *
+   * Each click reports [lon, lat] to the caller, which decides when enough
+   * have been collected. The cursor changes, because a map that is about to
+   * take a click for something other than panning should say so.
+   */
+  beginPick(onPick) {
+    if (!this.map) return;
+    this.endPick();
+    this.picking = (event) => onPick([event.lngLat.lng, event.lngLat.lat]);
+    this.map.on('click', this.picking);
+    this.map.getCanvas().style.cursor = 'crosshair';
+  }
+
+  endPick() {
+    if (!this.map || !this.picking) return;
+    this.map.off('click', this.picking);
+    this.picking = null;
+    this.map.getCanvas().style.cursor = '';
+  }
+
+  /** Draw the measured positions and the line between them. */
+  setMeasure(positions = []) {
+    this.whenReady(() => {
+      const features = positions.map((position, index) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: position },
+        properties: { order: index + 1 },
+      }));
+      if (positions.length >= 2) {
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: positions },
+          properties: { order: 0 },
+        });
+      }
+      const data = { type: 'FeatureCollection', features };
+
+      const source = this.map.getSource(MEASURE_SOURCE);
+      if (source) { source.setData(data); return; }
+      if (!features.length) return;
+
+      this.map.addSource(MEASURE_SOURCE, { type: 'geojson', data });
+      this.map.addLayer({
+        id: `${MEASURE_SOURCE}-line`,
+        type: 'line',
+        source: MEASURE_SOURCE,
+        filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-cap': 'round' },
+        paint: {
+          'line-color': MEASURE_COLOR,
+          'line-width': 1.6,
+          'line-dasharray': [2.2, 1.6],
+        },
+      });
+      this.map.addLayer({
+        id: `${MEASURE_SOURCE}-points`,
+        type: 'circle',
+        source: MEASURE_SOURCE,
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: {
+          'circle-radius': 4.5,
+          'circle-color': '#0b0f14',
+          'circle-stroke-color': MEASURE_COLOR,
+          'circle-stroke-width': 1.8,
+        },
+      });
+    });
+  }
+
+  clearMeasure() {
+    if (!this.map) return;
+    for (const id of [`${MEASURE_SOURCE}-line`, `${MEASURE_SOURCE}-points`]) {
+      if (this.map.getLayer(id)) this.map.removeLayer(id);
+    }
+    if (this.map.getSource(MEASURE_SOURCE)) this.map.removeSource(MEASURE_SOURCE);
+  }
+
   removeLayer(id) {
     this._removeClipLayers(id);
     this.clips.delete(id);
@@ -915,6 +1000,7 @@ export class MapManager {
       circleOpacity: opacity * dim,
       strokeWidth: style.strokeWidth ?? 1.6,
       outlineColor: style.outlineColor || '#0b0f14',
+      dash: style.dashed ? [2.4, 1.6] : null,
       circleRadius: [
         'interpolate', ['linear'], ['zoom'],
         2, Math.max(1.5, pointRadius * 0.55),
@@ -944,11 +1030,13 @@ export class MapManager {
           case 'outline':
             this.map.setPaintProperty(id, 'line-color', paint.color);
             this.map.setPaintProperty(id, 'line-width', paint.strokeWidth + 0.4);
+            this.map.setPaintProperty(id, 'line-dasharray', paint.dash || null);
             this.map.setPaintProperty(id, 'line-opacity', paint.lineOpacity);
             break;
           case 'line':
             this.map.setPaintProperty(id, 'line-color', paint.color);
             this.map.setPaintProperty(id, 'line-width', paint.strokeWidth);
+            this.map.setPaintProperty(id, 'line-dasharray', paint.dash || null);
             this.map.setPaintProperty(id, 'line-opacity', paint.lineOpacity);
             break;
           case 'circle':
@@ -1254,6 +1342,7 @@ export class MapManager {
   /** Tear down (used by tests and future hot reloads). */
   destroy() {
     this._destroySwipe();
+    this.endPick();
     if (this.resizeObserver) this.resizeObserver.disconnect();
     if (this.map) this.map.remove();
     this.map = null;
@@ -1358,6 +1447,10 @@ export const mapManager = new MapManager();
 
 /** Custom clip layers are named from the registry id they belong to. */
 const CLIP_PREFIX = 'geolens-clip-';
+
+/** The measuring overlay: one source, drawn above everything else. */
+const MEASURE_SOURCE = 'geolens-measure';
+const MEASURE_COLOR = '#e879f9';
 
 /** @returns {number} value clamped to 0..1 */
 function clamp01(value) {

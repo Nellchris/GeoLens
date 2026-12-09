@@ -1,0 +1,180 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "urban-block",
+    "note": "all built surface",
+    "pixels_in_zone": 400
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.536,
+       41.894000000000005
+      ],
+      [
+       12.552,
+       41.894000000000005
+      ],
+      [
+       12.552,
+       41.910000000000004
+      ],
+      [
+       12.536,
+       41.910000000000004
+      ],
+      [
+       12.536,
+       41.894000000000005
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "vegetation",
+    "note": "inside the north-west vegetation blob, clear of the river",
+    "pixels_in_zone": 484
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.4544,
+       41.8988
+      ],
+      [
+       12.472,
+       41.8988
+      ],
+      [
+       12.472,
+       41.9164
+      ],
+      [
+       12.4544,
+       41.9164
+      ],
+      [
+       12.4544,
+       41.8988
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "river-reach",
+    "note": "water crossing bare soil",
+    "pixels_in_zone": 400
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.48,
+       41.854000000000006
+      ],
+      [
+       12.496,
+       41.854000000000006
+      ],
+      [
+       12.496,
+       41.870000000000005
+      ],
+      [
+       12.48,
+       41.870000000000005
+      ],
+      [
+       12.48,
+       41.854000000000006
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "nodata-edge",
+    "note": "overlaps the nodata border",
+    "pixels_in_zone": 100
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.4,
+       41.942
+      ],
+      [
+       12.408,
+       41.942
+      ],
+      [
+       12.408,
+       41.95
+      ],
+      [
+       12.4,
+       41.95
+      ],
+      [
+       12.4,
+       41.942
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "off-raster",
+    "note": "west of the raster: no overlap at all",
+    "pixels_in_zone": 0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       12.2,
+       41.8
+      ],
+      [
+       12.28,
+       41.8
+      ],
+      [
+       12.28,
+       41.88
+      ],
+      [
+       12.2,
+       41.88
+      ],
+      [
+       12.2,
+       41.8
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

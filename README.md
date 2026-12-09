@@ -4,9 +4,11 @@ A client-side geospatial workbench. Everything — parsing, geometry, rendering 
 runs in the browser; there is no backend and no build step, so the `src/` folder
 can be served as-is from GitHub Pages.
 
-**Status: Phase 6 complete** — the vector workflow is finished (load, inspect,
+**Status: Phase 7 complete** — the vector workflow is finished (load, inspect,
 validate, style, export), rasters load, render and stretch, band maths (NDVI,
-NDWI, NDBI) runs over them, and two dates can be swiped against each other.
+NDWI, NDBI) runs over them, two dates can be swiped against each other, and
+the analysis panel runs buffer, intersect, centroid, distance and zonal
+statistics over anything in the registry.
 
 ## Run it
 
@@ -207,6 +209,62 @@ from: the copy lands a frame late during a flick or a pinch. With one map the
 question does not arise, and the cost is that clipping has to be done inside
 the renderer rather than with CSS on a second canvas.
 
+## What Phase 7 adds
+
+The analysis console: pick inputs, pick an operation, get a result as a layer
+and a readout of how it was computed.
+
+- **spatial-ops.js** wraps Turf for buffer, intersect, centroid and distance,
+  and computes zonal statistics itself. What it adds to Turf is the reporting
+  around it: which features could not be handled and why, how many pairs were
+  measured, how many pixels were tested.
+- **Zonal statistics** summarise raster values inside each polygon — mean,
+  count, min, max and population standard deviation, by Welford's method so
+  the variance does not lose its digits to a difference of large numbers. A
+  pixel belongs to a zone **when its centre falls inside the polygon**: no
+  partial pixels, no area weighting. Nodata and NaN are counted separately
+  and left out, so a zone over the border reports a count of zero rather than
+  a mean of nothing.
+- **The containment test is written here rather than called per pixel.** Turf's
+  `booleanPointInPolygon` over a few million pixels is seconds of work for
+  something even-odd ray casting does in a dozen lines — and ray casting gives
+  holes for free.
+- **Zones over a projected raster are reprojected onto its grid**, so a zone
+  drawn in WGS 84 over a Web Mercator raster still selects the right pixels.
+  If the raster's CRS cannot be projected here, the operation says so rather
+  than sampling the wrong ground.
+- **Results are attached, not just displayed**: `zonal_mean`, `zonal_count`,
+  `zonal_min`, `zonal_max` and `zonal_std` become attributes of the zones
+  layer, so they sort in the attribute table, drive symbology and leave in an
+  export.
+- **An index can be the source.** NDVI computed in the EO Explorer appears in
+  the values list, so zonal NDVI per field is one run. Indices are offered
+  only once computed: this panel will not guess which band is NIR.
+- **Result layers are layers.** Every operation that makes geometry adds one
+  to the registry, drawn dashed in a colour the palette never issues, and it
+  can be inspected, validated, restyled, exported or removed like anything
+  loaded from a file. Each carries what made it in `metadata.derived`.
+- **Operations that cannot run say what is missing** — "needs 2 polygon
+  layers — 1 loaded" — rather than failing when pressed.
+
+### Correctness of zonal statistics
+
+"Looks about right" is not a test for this one, so the fixture generator works
+the answer out the long way, from the arrays the GeoTIFF was written from, and
+writes it to [`fixtures/zonal-reference.md`](fixtures/zonal-reference.md):
+every zone's pixel block, how many pixels it holds, how many are valid, and
+the mean, min, max and standard deviation of band 4 and of NDVI.
+
+The zones are whole blocks of pixels, so which pixels are inside is a matter
+of counting rather than of rounding — a pixel centre sits at a half-pixel
+offset and can never land on a zone boundary. The app reproduces every figure
+in that table exactly, including the `nodata-edge` zone, where 100 pixels fall
+inside the polygon and only 36 carry data.
+
+That test earned its keep: it caught the raster's nodata sentinel being
+applied to index values, where 0 means bare ground rather than no data. One
+NDVI pixel in the vegetation zone was exactly 0 and was being dropped.
+
 ## Architecture
 
 ```
@@ -222,7 +280,7 @@ src/
     ingest.js             routes an uploaded file to the right loader
     crs-utils.js          detectCRS, checkAxisSwap, reproject, swapAxes, bbox
     spectral-indices.js   NDVI / NDWI / NDBI over typed arrays, with statistics
-    spatial-ops.js        placeholder — Phase 7
+    spatial-ops.js        buffer, intersect, centroid, distance, zonal stats
   map/
     map-manager.js        the only module that talks to MapLibre — and the
                           only one that knows the divider exists
@@ -230,7 +288,7 @@ src/
     panel-data-explorer.js    functional
     panel-integrity.js        functional — runner + diagnostic readout
     panel-eo-explorer.js      functional — bands, composites, indices
-    panel-spatial-analysis.js placeholder — Phase 7
+    panel-spatial-analysis.js functional — the analysis console
 ```
 
 **The registry is the spine.** `$store.app.layers` is the single source of truth.
@@ -294,6 +352,11 @@ python fixtures/make-fixtures.py
 | `eo-6band-192.tif` | the same scene with SWIR, for NDBI and the Agriculture preset |
 | `eo-singleband-256.tif` | single-band 256×256 GeoTIFF over west London |
 | `eo-webmercator-128.tif` | 3-band EPSG:3857 GeoTIFF, for the reprojected-placement path |
+| `rome-zones.geojson` | five zones snapped to the Rome raster's pixel grid, including one over the nodata border and one off the raster entirely |
+| `analysis-parcels-a.geojson` | two polygons; `parcel-1` overlaps `plot-x` |
+| `analysis-parcels-b.geojson` | two polygons; `plot-y` overlaps nothing |
+| `rome-sites.geojson` | four points inside the raster extent, for buffer and distance |
+| `zonal-reference.md` | the zonal answer worked out independently, for checking the app against |
 
 The GeoTIFFs are written byte by byte by `make-fixtures.py` — header, IFD tags
 and pixels — so no GDAL or rasterio is needed to regenerate them. Two more are
@@ -318,5 +381,5 @@ identical on both sides of the swipe.
 
 ## Next
 
-Phase 7 — Spatial Analysis. Not started; `spatial-ops.js` and
-`panel-spatial-analysis.js` are where it lands.
+The feature phases are done. What is left is polish: anything that is not yet
+told plainly, and the parts that still assume more than the data says.

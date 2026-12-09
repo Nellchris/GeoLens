@@ -15,7 +15,7 @@ export const PANELS = [
   { id: 'data',      label: 'Data Explorer',    enabled: true  },
   { id: 'integrity', label: 'Integrity',        enabled: true  },
   { id: 'eo',        label: 'EO Explorer',      enabled: true },
-  { id: 'spatial',   label: 'Spatial Analysis', enabled: false },
+  { id: 'spatial',   label: 'Spatial Analysis', enabled: true },
 ];
 
 /** Qualitative palette — colour-blind-safe ordering, cycled per layer. */
@@ -62,6 +62,16 @@ export function defaultStyle(index = 0) {
     fillEnabled: true,
     pointRadius: 4.5,
   };
+}
+
+/**
+ * Derived layers are drawn dashed, in a colour the palette never issues, so a
+ * buffer is never mistaken for something that was surveyed.
+ */
+export const RESULT_COLOR = '#e879f9';
+
+export function resultStyle() {
+  return { ...defaultStyle(0), color: RESULT_COLOR, dashed: true, strokeWidth: 1.4 };
 }
 
 /** Fills read lighter than strokes at the same nominal opacity. */
@@ -169,6 +179,11 @@ export function createAppState() {
     /** Look up a layer by id. */
     getLayer(id) {
       return this.layers.find((l) => l.id === id) || null;
+    },
+
+    /** Layers produced by an operation rather than loaded from a file. */
+    get derivedLayers() {
+      return this.layers.filter((l) => l.metadata && l.metadata.derived);
     },
 
     /** Two rasters are the minimum a comparison can be made of. */

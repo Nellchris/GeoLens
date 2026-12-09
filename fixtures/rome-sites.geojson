@@ -1,0 +1,57 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "depot"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.46,
+     41.91
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "works"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.54,
+     41.89
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "gauge"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.43,
+     41.83
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "mast"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.58,
+     41.78
+    ]
+   }
+  }
+ ]
+}

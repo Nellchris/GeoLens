@@ -46,6 +46,8 @@ export function eoExplorerComponent(store) {
     selectedLayerId: null,
     dragging: false,
     busy: false,
+    /** True while index arithmetic is running, so the panel can show it. */
+    indexBusy: false,
     open: { upload: true, info: true, compare: true, channels: true, stretch: true },
     /** What each raster's visibility was before compare mode took over. */
     visibilityBefore: {},
@@ -175,7 +177,7 @@ export function eoExplorerComponent(store) {
           bandIndex: (this.render.bands || [0, 1, 2])[c.slot] ?? 0,
         }));
       }
-      return [{ slot: 0, label: 'V', color: '#94a3b8', bandIndex: this.render.band ?? 0 }];
+      return [{ slot: 0, label: 'V', color: '#8b9aab', bandIndex: this.render.band ?? 0 }];
     },
 
     bandOf(index) { return this.bands[index] || { min: 0, max: 1, mean: 0, p2: 0, p98: 1 }; },
@@ -429,13 +431,30 @@ export function eoExplorerComponent(store) {
       return meta && meta.indices ? meta.indices[indexName] || null : null;
     },
 
+    /**
+     * Index arithmetic walks every pixel on the main thread. On a small scene
+     * that is a few milliseconds, on a large one closer to a second, and a
+     * frozen panel with no explanation is the worst of the two outcomes. So
+     * the flag is set, a frame is yielded, and only then does the work start.
+     */
+    async computing(fn) {
+      if (this.indexBusy) return null;
+      this.indexBusy = true;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 16));
+        return fn();
+      } finally {
+        this.indexBusy = false;
+      }
+    },
+
     /** Switch to an index, computing it if this is its first showing. */
-    selectIndex(indexName) {
+    async selectIndex(indexName) {
       const def = INDICES[indexName];
       if (!def || this.bandCount < def.minBands) return;
 
       const bands = this.roleBandsFor(indexName);
-      const summary = this.ensureIndex(indexName, bands);
+      const summary = await this.computing(() => this.ensureIndex(indexName, bands));
       if (!summary) return;
 
       this.setRender({
@@ -449,7 +468,7 @@ export function eoExplorerComponent(store) {
     },
 
     /** Point one of the index's roles at a different band and recompute. */
-    setIndexRole(roleIndex, bandNumber) {
+    async setIndexRole(roleIndex, bandNumber) {
       const def = this.indexDef;
       if (!def) return;
       const bands = this.roleBandsFor(def.id);
@@ -458,7 +477,7 @@ export function eoExplorerComponent(store) {
       const raster = store.layerData(this.layer.id);
       if (raster && raster.indices) delete raster.indices[def.id];
 
-      const summary = this.ensureIndex(def.id, bands);
+      const summary = await this.computing(() => this.ensureIndex(def.id, bands));
       if (!summary) return;
       this.setRender({
         indexRoles: { ...(this.render.indexRoles || {}), [def.id]: bands },
@@ -684,7 +703,7 @@ export function template() {
               <span class="w-10 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">swipe</span>
               <input type="range" min="0" max="100" step="0.5" :value="splitPercent"
                      @input="setSplit($event.target.value)"
-                     class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                     class="h-1 min-w-0 flex-1 cursor-pointer" />
               <span class="w-10 shrink-0 text-right font-mono text-[10px] tabular-nums text-slate-300"
                     x-text="splitPercent + '%'"></span>
             </label>
@@ -903,8 +922,12 @@ export function template() {
         </div>
 
         <!-- spectral index: pick the index, then say which band is which -->
-        <div x-show="isIndex" class="mt-3">
-          <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">index</p>
+        <div x-show="isIndex || indexBusy" class="mt-3">
+          <div class="flex items-center justify-between">
+            <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">index</p>
+            <p x-show="indexBusy" class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400">computing</p>
+          </div>
+          <div x-show="indexBusy" class="gl-working mt-1 h-px bg-ink-600"></div>
           <div class="mt-1 space-y-px">
             <template x-for="opt in indexOptions" :key="opt.id">
               <button type="button" @click="opt.available && selectIndex(opt.id)"
@@ -1045,7 +1068,7 @@ export function template() {
               <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">min</span>
               <input type="range" :min="indexStats.min" :max="indexStats.max" :step="indexStep()"
                      :value="indexRange.min" @input="setIndexStretch('min', $event.target.value)"
-                     class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                     class="h-1 min-w-0 flex-1 cursor-pointer" />
               <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="Number(indexRange.min).toFixed(3)"></span>
             </label>
 
@@ -1053,7 +1076,7 @@ export function template() {
               <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">max</span>
               <input type="range" :min="indexStats.min" :max="indexStats.max" :step="indexStep()"
                      :value="indexRange.max" @input="setIndexStretch('max', $event.target.value)"
-                     class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                     class="h-1 min-w-0 flex-1 cursor-pointer" />
               <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="Number(indexRange.max).toFixed(3)"></span>
             </label>
 
@@ -1081,7 +1104,7 @@ export function template() {
                        :min="bandOf(c.bandIndex).min" :max="bandOf(c.bandIndex).max" :step="step(c.bandIndex)"
                        :value="stretchFor(c.bandIndex).min"
                        @input="setStretch(c.bandIndex, 'min', $event.target.value)"
-                       class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                       class="h-1 min-w-0 flex-1 cursor-pointer" />
                 <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="val(stretchFor(c.bandIndex).min)"></span>
               </label>
 
@@ -1091,7 +1114,7 @@ export function template() {
                        :min="bandOf(c.bandIndex).min" :max="bandOf(c.bandIndex).max" :step="step(c.bandIndex)"
                        :value="stretchFor(c.bandIndex).max"
                        @input="setStretch(c.bandIndex, 'max', $event.target.value)"
-                       class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                       class="h-1 min-w-0 flex-1 cursor-pointer" />
                 <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="val(stretchFor(c.bandIndex).max)"></span>
               </label>
             </div>
@@ -1102,7 +1125,7 @@ export function template() {
           <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">opacity</span>
           <input type="range" min="0" max="1" step="0.05" :value="render.opacity ?? 1"
                  @input="setOpacity($event.target.value)"
-                 class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                 class="h-1 min-w-0 flex-1 cursor-pointer" />
           <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400" x-text="Number(render.opacity ?? 1).toFixed(2)"></span>
         </label>
 

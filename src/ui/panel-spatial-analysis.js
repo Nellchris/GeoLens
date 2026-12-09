@@ -679,6 +679,7 @@ export function template() {
            :class="status.state === 'error' ? 'text-rose-300' : 'text-slate-300'"
            x-text="status.message"></p>
       </div>
+      <div x-show="status.state === 'running'" class="gl-working mt-2 h-px bg-ink-600"></div>
     </div>
   </template>
 

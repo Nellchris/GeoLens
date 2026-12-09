@@ -12,29 +12,54 @@ import { bboxFromGeoJson } from '../core/crs-utils.js';
 import { defaultRenderOptions } from '../core/raster-loader.js';
 
 /**
- * Free raster basemaps. Both need attribution (set below) and are fine for
- * development; swap in a keyed provider (MapTiler, Stadia) for production use.
+ * Free raster basemaps, keyless, each carrying its own attribution. Carto's
+ * tiles went behind an API key, so the two canvas grounds come from the same
+ * Esri service as the imagery.
+ *
+ * The default is dark on purpose: data is the subject here and a bright
+ * basemap competes with it. A dark ground lets a 2 px line in the qualitative
+ * palette read at a glance, which is the whole job of the map.
  */
 export const BASEMAPS = {
+  dark: {
+    label: 'Dark Canvas',
+    short: 'DARK',
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+    maxzoom: 16,
+    attribution: 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+    backgroundColor: '#080d13',
+    rasterOpacity: 0.95,
+  },
+  light: {
+    label: 'Light Canvas',
+    short: 'LIGHT',
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+    maxzoom: 16,
+    attribution: 'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+    backgroundColor: '#e9eef2',
+    rasterOpacity: 1,
+  },
   osm: {
+    short: 'OSM',
     label: 'OpenStreetMap',
     tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
     maxzoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    backgroundColor: '#0b0f14',
+    backgroundColor: '#080d13',
     rasterOpacity: 1,
   },
   satellite: {
     label: 'Esri World Imagery',
+    short: 'SAT',
     tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
     maxzoom: 19,
     attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
-    backgroundColor: '#0b0f14',
+    backgroundColor: '#080d13',
     rasterOpacity: 1,
   },
 };
 
-export const DEFAULT_BASEMAP = 'osm';
+export const DEFAULT_BASEMAP = 'dark';
 
 const SOURCE_PREFIX = 'geolens-src-';
 /** Milliseconds between raster re-renders while a control is being dragged. */
@@ -48,7 +73,7 @@ const EMPH = {
   line: 'geolens-emph-line',
   point: 'geolens-emph-point',
 };
-const EMPHASIS_COLOR = '#e2e8f0';
+const EMPHASIS_COLOR = '#cfd9e4';
 
 const DIAG = {
   featureSource: 'geolens-diag-feature',
@@ -62,9 +87,9 @@ const DIAG = {
 
 /** Severity palette for the overlay. Shape and motion carry the signal too. */
 export const DIAGNOSTIC_COLORS = {
-  error: '#fb7185',
-  warning: '#fbbf24',
-  info: '#38bdf8',
+  error: '#e8615d',
+  warning: '#e8b451',
+  info: '#3ccfbb',
 };
 
 function basemapStyle(key) {
@@ -82,7 +107,7 @@ function basemapStyle(key) {
       },
     },
     layers: [
-      { id: 'background', type: 'background', paint: { 'background-color': basemap.backgroundColor || '#0b0f14' } },
+      { id: 'background', type: 'background', paint: { 'background-color': basemap.backgroundColor || '#080d13' } },
       { id: 'basemap', type: 'raster', source: 'basemap', paint: { 'raster-opacity': basemap.rasterOpacity ?? 1 } },
     ],
   };
@@ -211,6 +236,7 @@ export class MapManager {
       else if (event === 'layer:style') this.applyStyle(layer.id);
       else if (event === 'layer:render') this.updateRasterRender(layer.id, layer.render || {});
       else if (event === 'compare:change') this.setCompare(layer);
+      else if (event === 'basemap:change') this.setBasemap(layer.key);
       else if (event === 'layer:data') {
         this.refreshLayer(layer.id);
         if (this.highlight && this.highlight.layerId === layer.id) this.clearHighlight();
@@ -350,17 +376,17 @@ export class MapManager {
       const props = feature.properties || {};
       const rows = Object.keys(props).slice(0, 12).map((key) => {
         const value = props[key] === null || props[key] === '' ? '—' : String(props[key]);
-        return `<tr><td style="padding:1px 8px 1px 0;color:#94a3b8;white-space:nowrap">${escapeHtml(key)}</td>`
-             + `<td style="padding:1px 0;color:#e2e8f0">${escapeHtml(value.slice(0, 80))}</td></tr>`;
+        return `<tr><td style="padding:1px 8px 1px 0;color:#8b9aab;white-space:nowrap">${escapeHtml(key)}</td>`
+             + `<td style="padding:1px 0;color:#cfd9e4">${escapeHtml(value.slice(0, 80))}</td></tr>`;
       }).join('');
 
       this.popup
         .setLngLat(event.lngLat)
         .setHTML(
-          `<div style="font:12px/1.5 ui-sans-serif,system-ui,sans-serif;color:#e2e8f0">
+          `<div style="font:12px/1.5 ui-sans-serif,system-ui,sans-serif;color:#cfd9e4">
              <div style="font-weight:600;margin-bottom:4px">${escapeHtml(layer.name)}</div>
-             <div style="color:#64748b;margin-bottom:6px">${escapeHtml(feature.geometry ? feature.geometry.type : '')}</div>
-             ${rows ? `<table style="border-collapse:collapse">${rows}</table>` : '<em style="color:#64748b">No attributes</em>'}
+             <div style="color:#6b7b8d;margin-bottom:6px">${escapeHtml(feature.geometry ? feature.geometry.type : '')}</div>
+             ${rows ? `<table style="border-collapse:collapse">${rows}</table>` : '<em style="color:#6b7b8d">No attributes</em>'}
            </div>`,
         )
         .addTo(this.map);
@@ -845,7 +871,7 @@ export class MapManager {
         filter: ['==', ['geometry-type'], 'Point'],
         paint: {
           'circle-radius': 4.5,
-          'circle-color': '#0b0f14',
+          'circle-color': '#080d13',
           'circle-stroke-color': MEASURE_COLOR,
           'circle-stroke-width': 1.8,
         },
@@ -999,7 +1025,7 @@ export class MapManager {
       lineOpacity: opacity * (this.diagnosticMode ? 0.5 : 1),
       circleOpacity: opacity * dim,
       strokeWidth: style.strokeWidth ?? 1.6,
-      outlineColor: style.outlineColor || '#0b0f14',
+      outlineColor: style.outlineColor || '#080d13',
       dash: style.dashed ? [2.4, 1.6] : null,
       circleRadius: [
         'interpolate', ['linear'], ['zoom'],
@@ -1232,7 +1258,7 @@ export class MapManager {
         paint: {
           'circle-radius': 5,
           'circle-color': color,
-          'circle-stroke-color': '#0b0f14',
+          'circle-stroke-color': '#080d13',
           'circle-stroke-width': 1.5,
         },
       });
@@ -1378,7 +1404,7 @@ function withFeatureIds(data) {
  * categories behave the same.
  */
 function colorExpression(style = {}) {
-  const fallback = style.color || '#38bdf8';
+  const fallback = style.color || '#3ccfbb';
   if (style.mode !== 'categorical' || !style.categoryField) return fallback;
 
   const categories = (style.categories || []).filter((c) => c && c.value !== undefined);
@@ -1388,7 +1414,7 @@ function colorExpression(style = {}) {
   for (const category of categories) {
     pairs.push(String(category.value), category.color || fallback);
   }
-  return ['match', ['to-string', ['get', style.categoryField]], ...pairs, style.otherColor || '#64748b'];
+  return ['match', ['to-string', ['get', style.categoryField]], ...pairs, style.otherColor || '#6b7b8d'];
 }
 
 function diagnosticParts(geometry) {
@@ -1450,7 +1476,7 @@ const CLIP_PREFIX = 'geolens-clip-';
 
 /** The measuring overlay: one source, drawn above everything else. */
 const MEASURE_SOURCE = 'geolens-measure';
-const MEASURE_COLOR = '#e879f9';
+const MEASURE_COLOR = '#dd6fd6';
 
 /** @returns {number} value clamped to 0..1 */
 function clamp01(value) {

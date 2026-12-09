@@ -11,6 +11,8 @@
  * should take the raw object via `getLayerData(id)` instead of `layer.data`.
  */
 
+import { BASEMAPS } from './map/map-manager.js';
+
 export const PANELS = [
   { id: 'data',      label: 'Data Explorer',    enabled: true  },
   { id: 'integrity', label: 'Integrity',        enabled: true  },
@@ -19,15 +21,21 @@ export const PANELS = [
 ];
 
 /** Qualitative palette — colour-blind-safe ordering, cycled per layer. */
+/**
+ * Colours handed to layers in turn. Teal is deliberately absent: the interface
+ * uses it to mean "live, selected, yours to change", and a layer drawn in the
+ * same teal would blur that. These eight stay apart from each other at a
+ * glance and on a dark ground.
+ */
 const PALETTE = [
-  '#38bdf8', // sky
-  '#fb923c', // orange
-  '#a78bfa', // violet
-  '#34d399', // emerald
-  '#f472b6', // pink
-  '#facc15', // amber
-  '#60a5fa', // blue
-  '#f87171', // red
+  '#5d9bf0', // blue
+  '#f08f45', // orange
+  '#9d87f5', // violet
+  '#45c88d', // green
+  '#ee6fa8', // pink
+  '#e8b451', // amber
+  '#46b6d9', // cyan
+  '#e8615d', // red
 ];
 
 /** Raw (non-proxied) layer payloads, keyed by layer id. */
@@ -55,8 +63,8 @@ export function defaultStyle(index = 0) {
     color: PALETTE[index % PALETTE.length],
     categoryField: null,          // property name driving categorical colour
     categories: [],               // [{ value, color, count }]
-    otherColor: '#64748b',        // values beyond the palette, and nulls
-    outlineColor: '#0b0f14',
+    otherColor: '#6b7b8d',        // values beyond the palette, and nulls
+    outlineColor: '#080d13',
     opacity: 0.8,                 // strokes and points literally; fills at 45% of it
     strokeWidth: 1.6,
     fillEnabled: true,
@@ -68,7 +76,7 @@ export function defaultStyle(index = 0) {
  * Derived layers are drawn dashed, in a colour the palette never issues, so a
  * buffer is never mistaken for something that was surveyed.
  */
-export const RESULT_COLOR = '#e879f9';
+export const RESULT_COLOR = '#dd6fd6';
 
 export function resultStyle() {
   return { ...defaultStyle(0), color: RESULT_COLOR, dashed: true, strokeWidth: 1.4 };
@@ -88,6 +96,12 @@ export function createAppState() {
 
     /** Widened sidebar, for reading the attribute table. */
     panelWide: false,
+    /** Which basemap is under the data. Mirrors map-manager's BASEMAPS keys. */
+    basemap: 'dark',
+    /** The catalogue the map offers, for the switcher on the map itself. */
+    basemapOptions: Object.entries(BASEMAPS).map(([id, b]) => ({
+      id, label: b.label, short: b.short || id.toUpperCase(),
+    })),
 
     /**
      * Swipe comparison of two rasters. Both layers stay on the one map and
@@ -322,6 +336,13 @@ export function createAppState() {
 
     setPanelWide(wide) {
       this.panelWide = !!wide;
+    },
+
+    /** Swap the basemap. The map manager listens for this like any other event. */
+    setBasemap(key) {
+      if (!key || key === this.basemap) return;
+      this.basemap = key;
+      this.emit('basemap:change', { key });
     },
 
     setActivePanel(id) {

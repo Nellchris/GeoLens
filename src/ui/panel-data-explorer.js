@@ -722,7 +722,7 @@ export function template() {
             <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">opacity</span>
             <input type="range" min="0" max="1" step="0.05" :value="style.opacity"
                    @input="setStyle({ opacity: Number($event.target.value) })"
-                   class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                   class="h-1 min-w-0 flex-1 cursor-pointer" />
             <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400">
               <span x-text="Number(style.opacity).toFixed(2)"></span><span class="text-slate-600" x-text="' / ' + fillOpacityLabel"></span>
             </span>
@@ -732,7 +732,7 @@ export function template() {
             <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">stroke</span>
             <input type="range" min="0" max="8" step="0.2" :value="style.strokeWidth"
                    @input="setStyle({ strokeWidth: Number($event.target.value) })"
-                   class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                   class="h-1 min-w-0 flex-1 cursor-pointer" />
             <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400"
                   x-text="Number(style.strokeWidth).toFixed(1) + ' px'"></span>
           </label>
@@ -741,7 +741,7 @@ export function template() {
             <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">radius</span>
             <input type="range" min="1" max="20" step="0.5" :value="style.pointRadius"
                    @input="setStyle({ pointRadius: Number($event.target.value) })"
-                   class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+                   class="h-1 min-w-0 flex-1 cursor-pointer" />
             <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400"
                   x-text="Number(style.pointRadius).toFixed(1) + ' px'"></span>
           </label>
@@ -799,7 +799,7 @@ export function template() {
                     :class="selectedFeature === i ? 'bg-accent-500/15' : (hoverFeature === i ? 'bg-ink-700/60' : 'hover:bg-ink-700/40')"
                     class="cursor-pointer border-b border-ink-700/60">
                   <td class="sticky left-0 z-10 whitespace-nowrap border-r border-ink-700/60 px-2 py-1 font-mono text-[9px]"
-                      :class="selectedFeature === i ? 'bg-[#13202c] text-accent-300' : 'bg-ink-800 text-slate-600'"
+                      :class="selectedFeature === i ? 'bg-[#141d27] text-accent-300' : 'bg-ink-800 text-slate-600'"
                       :title="geometryTypeOf(i)"
                       x-text="'F' + i"></td>
                   <template x-for="f in fields" :key="f.name">

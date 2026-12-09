@@ -1,14 +1,161 @@
 # GeoLens
 
-A client-side geospatial workbench. Everything — parsing, geometry, rendering —
-runs in the browser; there is no backend and no build step, so the `src/` folder
-can be served as-is from GitHub Pages.
+**A geospatial workbench that runs entirely in the browser.** Load vector and
+raster data, find out whether it is actually sound, style it, compute band
+maths over it, swipe one date against another, and run spatial analysis
+against it — with no server, no build step and no upload. Every file you open
+is parsed, rendered and analysed on your own machine; nothing is sent
+anywhere.
 
-**Status: Phase 7 complete** — the vector workflow is finished (load, inspect,
-validate, style, export), rasters load, render and stretch, band maths (NDVI,
-NDWI, NDBI) runs over them, two dates can be swiped against each other, and
-the analysis panel runs buffer, intersect, centroid, distance and zonal
-statistics over anything in the registry.
+![The Data Explorer: layer registry, attribute table and symbology beside the map](docs/screenshots/data-explorer.jpg)
+
+**Live:** `https://<your-github-username>.github.io/GeoLens/` — see
+[Deploying](#deploying). Everything works from the static files as they are;
+there is nothing to install to try it.
+
+---
+
+## Why it exists
+
+Most browser GIS tools either hide the awkward parts of spatial data or assume
+you already know them. GeoLens takes the opposite position: when a file is
+wrong, it should say what is wrong, where, and how sure it is. When it computes
+something, it should show the method and the numbers that went into it. The
+interface is built to read like an instrument panel rather than a dashboard —
+dense, quiet, and specific.
+
+## What it does
+
+### Data Explorer — load, inspect, style, export
+
+Drag in GeoJSON, a zipped Shapefile, delimited text with lat/lon columns, or a
+GeoTIFF. Each layer joins a registry shared by every panel; nothing is ever
+loaded twice. The attribute table is dense and sortable, with types inferred
+per field and nulls counted. Symbology applies as you change it — no Apply
+button — in a single colour or by category, and the styled layer exports back
+out as GeoJSON or CSV.
+
+- Formats: `.geojson` `.json` `.zip` (Shapefile) `.csv` `.tsv` `.txt` `.tif` `.tiff` `.geotiff`
+- 25 MB cap for vector, 50 MB for raster, both checked before a byte is parsed
+- Sorting is type-aware: `10` sorts after `9`, not between `1` and `2`
+
+### Integrity — the checks most tools skip
+
+![The Integrity panel: CRS readout, error counts and the issue list](docs/screenshots/integrity.jpg)
+
+A flight-instrument reading of a layer's coordinate reference system and
+geometry. The CRS block states the code, how confident the detection is and
+why; the counters split errors, warnings and notes; each issue names the
+feature, the coordinate and what is wrong with it. Clicking an issue flies the
+map to it and marks the exact vertex.
+
+What it finds: self-intersections (bowties), unclosed rings, duplicate and
+near-duplicate vertices, null and empty geometry, mixed geometry types,
+coordinates outside the declared CRS, suspect axis order, and ring winding
+against RFC 7946.
+
+**Axis order is reported honestly.** A layer whose coordinates all fall within
+±90° on both axes cannot be proved either way from the numbers, and GeoLens
+says so rather than guessing. Where a swap *is* provable — Japanese cities at
+(35, 139) written as (139, 35) — it says that instead, and offers the fix.
+
+**Fix & Export** repairs what can be repaired without inventing data — closing
+rings, dropping duplicate vertices, swapping proven axes — writes the result
+out, and replaces the layer in the registry so every other panel sees the
+repaired version. Issues that need a human decision are listed and left alone.
+
+### EO Explorer — bands, composites, indices, dates
+
+![The EO Explorer: NDVI over a synthetic Rome scene, with the index legend](docs/screenshots/eo-explorer.jpg)
+
+GeoTIFFs load with their band statistics, nodata value, pixel size and CRS
+read off the file. Render a single band greyscale, three bands as an RGB
+composite (with True Colour, False Colour NIR and Agriculture presets), or an
+index.
+
+**Spectral indices** — NDVI, NDWI and NDBI — are computed over the raw typed
+arrays, not over the rendered pixels. Division by zero yields NaN rather than
+a plausible-looking number, nodata propagates, and the result block reports
+the valid pixel count alongside the mean, so a figure computed over a third of
+the scene cannot pass for one computed over all of it. NDBI is offered only
+when the file has a SWIR band; otherwise it is greyed with the reason.
+
+Stretching is explicit: a 2–98% auto-stretch, a full-range reset, or hand-set
+limits. On NDVI the diverging ramp keeps white pinned to zero whatever the
+display range, so the sign of a pixel stays readable after stretching.
+
+#### Comparing two dates
+
+![Swipe comparison: May and July NDVI either side of the divider](docs/screenshots/compare.jpg)
+
+Two rasters over the same ground, one divider, a 2 px line with a numeric
+readout. Each side keeps its own render settings — band selection, stretch,
+index — so you can put May's NDVI against July's, or true colour against an
+index, and the sides stay labelled.
+
+**Why not two maps.** Two MapLibre instances means synchronising camera state
+across two render loops, and every sync bug shows up as a visible tear. GeoLens
+uses one map with both rasters as sources on it, and clips them in screen
+space with `gl.scissor` from a pair of custom layers that sandwich the raster.
+Pan and zoom are then inherently in step, because there is only one camera.
+
+### Spatial Analysis — a console, not a wizard
+
+![Zonal statistics per zone against a computed NDVI](docs/screenshots/spatial-analysis.jpg)
+
+Pick inputs, pick an operation, read the result. Buffer, intersect, centroid
+and distance run through Turf; zonal statistics are computed here. Operations
+that cannot run say what is missing — "needs 2 polygon layers — 1 loaded" —
+rather than failing when pressed.
+
+Every operation that makes geometry adds a layer to the registry, drawn dashed
+in a colour the palette never issues, and that layer behaves like any other:
+inspect it in the table, validate it in Integrity, restyle it, export it,
+remove it. Each carries what made it in `metadata.derived`.
+
+**Zonal statistics** summarise raster values inside each polygon — mean, count,
+min, max and population standard deviation, accumulated by Welford's method so
+the variance does not lose its digits to a difference of large numbers.
+
+- A pixel belongs to a zone **when its centre falls inside the polygon**. No
+  partial pixels, no area weighting.
+- Containment is even-odd ray casting written for this purpose: a Turf call per
+  pixel is seconds of work for something a dozen lines do in milliseconds, and
+  ray casting gives polygon holes for free.
+- Nodata and NaN are counted separately and excluded, so a zone over a border
+  reports a count rather than a quietly wrong mean.
+- Zones over a projected raster are reprojected onto its grid, so a zone drawn
+  in WGS 84 over a Web Mercator raster still selects the right pixels.
+- `zonal_mean`, `zonal_count`, `zonal_min`, `zonal_max` and `zonal_std` become
+  attributes of the zones layer — they sort in the table, drive symbology, and
+  leave in an export.
+- A computed index can be the source, so zonal NDVI per field is one run.
+
+## Correctness
+
+Two places in this build would be easy to get subtly wrong and impossible to
+spot by eye. Both are checked against a reference computed independently of the
+code under test.
+
+**Zonal statistics.** `fixtures/make-fixtures.py` works the answer out the long
+way, from the same arrays the GeoTIFF is written from, and publishes it as
+[`fixtures/zonal-reference.md`](fixtures/zonal-reference.md): each zone's pixel
+block, how many pixels it holds, how many are valid, and the mean, min, max and
+standard deviation of band 4 and of NDVI. The zones are whole blocks of pixels,
+so which pixels are inside is a matter of counting rather than of rounding — a
+pixel centre sits at a half-pixel offset and can never land on a boundary. The
+app reproduces every figure exactly, including the `nodata-edge` zone, where
+100 pixels fall inside the polygon and only 36 carry data.
+
+That test earned its keep. It caught the raster's nodata sentinel being applied
+to *index* values, where 0 means bare ground rather than missing data: one NDVI
+pixel in the vegetation zone was exactly 0 and was being silently dropped.
+Nothing on screen looked wrong.
+
+**Geometry validation.** Every defect in `fixtures/integrity-broken.geojson` is
+planted deliberately, one per feature, and the panel is checked against the
+list — including the ones it must *not* claim, like an axis swap that the
+coordinates cannot prove.
 
 ## Run it
 
@@ -18,258 +165,20 @@ Any static server pointed at the repository root:
 python tools/devserver.py 5173
 ```
 
-Then open <http://localhost:5173/src/index.html>. ES modules need HTTP —
+Then open <http://localhost:5173/src/index.html>. ES modules need HTTP, so
 opening `index.html` from the filesystem will not work. The bundled server is
 `http.server` plus `Cache-Control: no-store`, without which the browser serves
 stale copies of edited modules.
 
-## What Phase 1 does
-
-- **Upload** GeoJSON (`.geojson`/`.json`), zipped Shapefile (`.zip`) and
-  delimited text with lat/lon columns (`.csv`/`.tsv`/`.txt`), by drag-and-drop
-  or file picker, several files at a time.
-- **Reject early**: the 25 MB cap is checked at file-select, before a byte is
-  parsed; unknown extensions, malformed JSON, broken archives, CSVs without
-  coordinate columns and empty results each produce a specific, readable error.
-- **Render** every uploaded layer on a MapLibre map (OpenStreetMap raster
-  basemap), auto-fitting to the layer's extent. Click a feature for its
-  attributes.
-- **Manage** layers in the sidebar: visibility toggle, zoom-to, remove, and an
-  expandable metadata block (CRS, bbox, vertex count, fields, warnings).
-
-## What Phase 2 adds
-
-Every layer is validated the moment it lands in the registry — the panel does
-not have to be open — and the report is kept in `$store.app.diagnostics`.
-
-- **CRS readout**: detected EPSG code, where it came from (declared `crs`
-  member vs coordinate-range inference), a confidence score, the extent on both
-  axes, and the evidence sentence behind the verdict.
-- **Axis-swap analysis**: a latitude beyond ±90° proves reversed (lat, lon)
-  order, and the finding names the value that proves it. When every coordinate
-  fits inside ±90° on both axes the order is genuinely undecidable, and the
-  panel says so instead of guessing. **Swap & Preview** rewrites the layer in
-  place so the result can be judged on the map, then kept or reverted.
-- **Geometry validation**: self-intersections (Turf `kinks`, with duplicate
-  vertices removed first so zero-length segments do not masquerade as
-  crossings), unclosed rings, duplicate consecutive vertices, null and empty
-  geometry, too-few positions, ring winding against RFC 7946, and mixed
-  geometry families. Each finding carries the coordinates that produced it.
-- **Diagnostic overlay**: clicking a finding dims the ordinary cartography,
-  zooms to the feature and draws it with a hatch fill, a pulsing dashed halo
-  and markers on the offending vertices. The overlay draws from its own source
-  and redraws rings as lines — MapLibre discards some of the geometry this
-  panel exists to show (a symmetric bowtie has zero net area and never reaches
-  a tile). Clicking a feature on the map reports its findings back in the panel.
-- **Fix & Export**: closes unclosed rings and drops duplicate vertices on a
-  copy, re-validates it, and downloads the result. The registry's own GeoJSON
-  is never mutated.
-
-## What Phase 3 adds
-
-The Data Explorer now covers the whole vector workflow.
-
-- **Layer summary**: feature and field counts, geometry types, CRS and extent,
-  then a per-attribute profile — detected type, null count, unique count. A
-  field whose values are all numeric *text* (anything loaded from CSV) is
-  reported as `number (text)` and sorts numerically, so 100 does not come
-  before 9. Null counts include features missing the field entirely, which is
-  the normal state of a ragged collection.
-- **Attribute table**: dense, sortable by any column (click to toggle
-  ascending/descending, click again to clear), paginated at 50 rows once a
-  layer passes 500 features. Blank values always sort last, in both
-  directions, so they never push data off the first page. The panel widens to
-  read wide tables.
-- **Table and map, both ways**: hovering a row outlines the feature, clicking
-  one fits the map to it, and clicking a feature on the map selects its row —
-  paging to it first when the table is paginated. The emphasis outline is
-  deliberately plainer than the Integrity overlay: no hatch, no pulse.
-- **Symbology**: single colour or categorical by any attribute, with colours
-  drawn from an eight-colour palette, a legend with per-value counts, and
-  editable swatches. Opacity, stroke width, point radius and polygon fill all
-  apply on change — there is no apply button. Symbology lives on the layer in
-  the registry, so it survives panel switches.
-- **Export**: GeoJSON or CSV, named `{original}_export.{ext}`. The CSV carries
-  every attribute plus `centroid_lon`, `centroid_lat` and `geometry_type`.
-  Exports reflect the layer as it stands, including Integrity repairs — which
-  now replace the layer's geometry rather than only landing in a download.
-
-## What Phase 4 adds
-
-GeoTIFFs load through the same upload flow as vectors and render on the map
-from a canvas composite, with the EO Explorer driving bands and contrast.
-
-- **raster-loader.js**: parses with geotiff.js, keeps one typed array per band
-  out of Alpine's proxy, and reports dimensions, band count, pixel size, CRS,
-  nodata and per-band statistics. The cap is 50 MB, checked at file-select
-  before a byte is read. Past 4000×4000 px the file still loads, but it is
-  read downsampled — geotiff.js resamples on read, so the full-size arrays are
-  never allocated — and the panel says so.
-- **Band statistics** come from a strided sample rather than every pixel.
-  Display scaling only needs the shape of the distribution, and the
-  2nd/98th-percentile cut that auto-stretch uses is just as good from every
-  Nth pixel.
-- **EO Explorer**: an instrument block for the raster itself, channel switches
-  for single-band view (with grey, viridis, magma and inferno ramps), three
-  channel assignments for RGB composites, and sensor-dependent composite
-  suggestions once a file has four or more bands — labelled as suggestions,
-  because nothing in a GeoTIFF says which band is red.
-- **Contrast**: per-channel min/max sliders, an auto-stretch that clips to the
-  2nd–98th percentile, and a full-range button to go back. The default is full
-  range, which is honest and often flat: a handful of saturated pixels can own
-  most of a band's range. Auto-stretch is the fix, and the difference is the
-  point.
-- **Placement**: the raster is drawn as an image source pinned to its lon/lat
-  corners. A projected file has its corners reprojected, which is an
-  approximation — a projected grid is not axis-aligned in WGS 84 — and the
-  panel says when that is what happened rather than implying an exact fit.
-- Render state (mode, bands, stretch, ramp, opacity) lives on the layer in the
-  registry, so it survives panel switches exactly as vector symbology does.
-
-### Raster performance
-
-The canvas composite is comfortable to about 4000×4000 px. Beyond that the
-loader shows a downsampled preview and says so. Each band or stretch change
-re-encodes the canvas as a PNG for MapLibre: imperceptible at 256 px, about a
-second at the ceiling, which is why changes are debounced rather than applied
-per mouse-move. Tiled rendering and workers are out of scope for this phase.
-
-## What Phase 5 adds
-
-Band maths on top of the Phase 4 rendering: pick an index instead of a band
-and the same canvas pipeline draws it through a ramp chosen for that index.
-
-- **spectral-indices.js**: `calculateIndex(bandArrays, name)` over typed
-  arrays, returning the values plus statistics taken over valid pixels only.
-  Every index here is a normalised difference — NDVI `(NIR − Red)/(NIR + Red)`,
-  NDWI `(Green − NIR)/(Green + NIR)`, NDBI `(SWIR − NIR)/(SWIR + NIR)` — so one
-  loop serves all three.
-- **Invalid stays invalid.** Nodata in either input gives NaN, and a zero
-  denominator gives NaN rather than a number, because `(a − b) / 0` has no
-  defensible value. NaN draws transparent, so an invalid pixel never looks
-  like a reading, and the result header counts them.
-- **Which band is NIR is a guess.** A GeoTIFF does not say, so the defaults
-  follow the usual Sentinel-2 / Landsat order and each role has a dropdown to
-  say otherwise. Changing one recomputes the index. The same caveat applies to
-  the composite presets — True colour (3,2,1), False colour NIR (4,3,2) and
-  Agriculture (5,4,3) are offered as suggestions, and only when the file has
-  enough bands.
-- **Ramps carry meaning**: NDVI diverges brown → white → green with white
-  pinned to zero whatever the display range, so the sign of a pixel stays
-  readable; NDWI runs tan → blue; NDBI cool → warm. The legend shows the ramp
-  with the display range, the mean and a plain reading of it.
-- **Stretch applies to index values** as it does to bands — clipping NDVI to
-  0 … 0.8 spends the whole ramp on vegetation — and auto-stretch takes the
-  2nd–98th percentile of the index rather than of any band.
-- Each mode keeps its own settings. Switching single → RGB → index → single
-  returns to the band, the composite and the index you left.
-- Index values live beside the band arrays in the raw-data map; only the
-  summary numbers reach the registry. A 4000×4000 index is 64 MB of
-  Float32Array and has no business in a reactive store.
-
-Indices need at least four bands (five for NDBI), so index mode is disabled
-for single-band files and each index that the file cannot support is shown
-greyed out with the band count it needs, rather than hidden.
-
-## What Phase 6 adds
-
-A swipe comparison of two rasters: one map, both layers on it, each clipped
-to its side of a divider.
-
-- **The clip is a scissor rectangle in screen space.** A custom layer drawn
-  immediately before each raster sets `gl.scissor`, and one immediately after
-  clears it, so MapLibre draws that raster only on its side. The rectangle is
-  read fresh every frame, which is what keeps the divider still while the map
-  moves underneath it.
-- **Nothing is synchronised, because nothing is apart.** Both rasters are
-  image sources on the one map, so pan and zoom move them together by
-  construction — there is no second map to keep in step, and no frame where
-  the two can disagree. Dragging the divider changes one number; no pixels are
-  touched on the CPU and no image is re-encoded.
-- **Each side keeps its own render settings.** They are the layers' own, held
-  in the registry since Phase 4, so NDVI on the left against true colour on
-  the right is a comparison the app will make if that is what you ask for.
-  Comparing two dates fairly usually means the same mode and the same display
-  range on both sides, which is the user's call, not the app's.
-- **The divider is a DOM overlay**, not map content: a 2 px white line with a
-  dark hairline either side so it reads against bright and dark imagery alike,
-  a small round grip, and the position in per cent beside it. Drag updates are
-  coalesced to one per animation frame; arrow keys move it by 1%, shift-arrows
-  by 10%, double-click re-centres.
-- **Entering compare shows the two chosen rasters and hides any others**, and
-  leaving puts every raster's visibility back as it was. Removing a layer that
-  is being compared ends the comparison rather than leaving half a map
-  clipped.
-
-### Why not two maps
-
-The usual swipe control runs two map instances and copies the transform from
-one to the other every frame. That is where the jitter in those controls comes
-from: the copy lands a frame late during a flick or a pinch. With one map the
-question does not arise, and the cost is that clipping has to be done inside
-the renderer rather than with CSS on a second canvas.
-
-## What Phase 7 adds
-
-The analysis console: pick inputs, pick an operation, get a result as a layer
-and a readout of how it was computed.
-
-- **spatial-ops.js** wraps Turf for buffer, intersect, centroid and distance,
-  and computes zonal statistics itself. What it adds to Turf is the reporting
-  around it: which features could not be handled and why, how many pairs were
-  measured, how many pixels were tested.
-- **Zonal statistics** summarise raster values inside each polygon — mean,
-  count, min, max and population standard deviation, by Welford's method so
-  the variance does not lose its digits to a difference of large numbers. A
-  pixel belongs to a zone **when its centre falls inside the polygon**: no
-  partial pixels, no area weighting. Nodata and NaN are counted separately
-  and left out, so a zone over the border reports a count of zero rather than
-  a mean of nothing.
-- **The containment test is written here rather than called per pixel.** Turf's
-  `booleanPointInPolygon` over a few million pixels is seconds of work for
-  something even-odd ray casting does in a dozen lines — and ray casting gives
-  holes for free.
-- **Zones over a projected raster are reprojected onto its grid**, so a zone
-  drawn in WGS 84 over a Web Mercator raster still selects the right pixels.
-  If the raster's CRS cannot be projected here, the operation says so rather
-  than sampling the wrong ground.
-- **Results are attached, not just displayed**: `zonal_mean`, `zonal_count`,
-  `zonal_min`, `zonal_max` and `zonal_std` become attributes of the zones
-  layer, so they sort in the attribute table, drive symbology and leave in an
-  export.
-- **An index can be the source.** NDVI computed in the EO Explorer appears in
-  the values list, so zonal NDVI per field is one run. Indices are offered
-  only once computed: this panel will not guess which band is NIR.
-- **Result layers are layers.** Every operation that makes geometry adds one
-  to the registry, drawn dashed in a colour the palette never issues, and it
-  can be inspected, validated, restyled, exported or removed like anything
-  loaded from a file. Each carries what made it in `metadata.derived`.
-- **Operations that cannot run say what is missing** — "needs 2 polygon
-  layers — 1 loaded" — rather than failing when pressed.
-
-### Correctness of zonal statistics
-
-"Looks about right" is not a test for this one, so the fixture generator works
-the answer out the long way, from the arrays the GeoTIFF was written from, and
-writes it to [`fixtures/zonal-reference.md`](fixtures/zonal-reference.md):
-every zone's pixel block, how many pixels it holds, how many are valid, and
-the mean, min, max and standard deviation of band 4 and of NDVI.
-
-The zones are whole blocks of pixels, so which pixels are inside is a matter
-of counting rather than of rounding — a pixel centre sits at a half-pixel
-offset and can never land on a zone boundary. The app reproduces every figure
-in that table exactly, including the `nodata-edge` zone, where 100 pixels fall
-inside the polygon and only 36 carry data.
-
-That test earned its keep: it caught the raster's nodata sentinel being
-applied to index values, where 0 means bare ground rather than no data. One
-NDVI pixel in the vegetation zone was exactly 0 and was being dropped.
+There is no install step, no `node_modules` and no build. Every dependency
+comes from a CDN at run time.
 
 ## Architecture
 
 ```
 src/
-  index.html              shell: sidebar + map, CDN dependencies
+  index.html              shell: sidebar + map, CDN dependencies, Tailwind config
+  theme.css               the palette as custom properties, and control styling
   main.js                 boot: registers store, panels, map
   app-state.js            Alpine store — the shared layer registry (the spine)
   core/
@@ -285,16 +194,18 @@ src/
     map-manager.js        the only module that talks to MapLibre — and the
                           only one that knows the divider exists
   ui/
-    panel-data-explorer.js    functional
-    panel-integrity.js        functional — runner + diagnostic readout
-    panel-eo-explorer.js      functional — bands, composites, indices
-    panel-spatial-analysis.js functional — the analysis console
+    panel-data-explorer.js    load, table, symbology, export
+    panel-integrity.js        runner + diagnostic readout
+    panel-eo-explorer.js      bands, composites, indices, comparison
+    panel-spatial-analysis.js the analysis console
 ```
 
-**The registry is the spine.** `$store.app.layers` is the single source of truth.
-Panels mutate it through `addLayer` / `removeLayer` / `toggleVisibility`; the map
-manager subscribes to the resulting events and renders off them. No panel talks
-to the map directly, and no panel keeps its own copy of a layer.
+**The registry is the spine.** `$store.app.layers` is the single source of
+truth. Panels mutate it through `addLayer` / `removeLayer` / `updateLayerStyle`
+and the rest; the map manager subscribes to the resulting events and renders off
+them. No panel talks to the map directly, and no panel keeps its own copy of a
+layer — which is why a file loaded in one panel is immediately usable in all
+four, and why removing it anywhere removes it everywhere.
 
 Each layer:
 
@@ -304,30 +215,69 @@ Each layer:
   type: 'vector' | 'raster',
   data,        // parsed GeoJSON
   metadata: { crs, bbox, featureCount, geometryTypes, format, fileName,
-              fileSize, positions, propertyKeys, warnings, ... },
+              fileSize, positions, propertyKeys, warnings, derived, ... },
   visible,
   style: {                      // symbology — edited by the Data Explorer
     mode: 'single' | 'categorical',
     color, categoryField, categories: [{ value, color, count }],
-    otherColor, outlineColor, opacity, strokeWidth, fillEnabled, pointRadius
-  }
+    otherColor, outlineColor, opacity, strokeWidth, fillEnabled, pointRadius,
+    dashed
+  },
+  render: { ... }               // rasters only: mode, bands, stretch, index
 }
 ```
 
 Large payloads are kept out of Alpine's reactive proxy: use
-`store.layerData(id)` (or `getLayerData(id)`) when you need to walk a whole
-FeatureCollection, and `layer.data` only for identity.
+`store.layerData(id)` when you need to walk a whole FeatureCollection or a band
+array, and `layer.data` only for identity. Panels own their markup —
+`template()` is injected into the panel's sidebar mount point during
+`alpine:init`, before Alpine walks the DOM.
 
-Panels own their markup — `template()` is injected into its sidebar mount point
-during `alpine:init`, before Alpine walks the DOM.
+## Design
+
+The visual language is a dark instrument panel: a cool graphite ground that
+stays out of the way of map colour, one teal accent that means *live, selected,
+yours to change*, and a warm gold that means *look at this* without shouting.
+Values are monospace and tabular everywhere, so columns of numbers line up
+whatever the digits are; labels are small, uppercase and widely tracked, so
+they read as instrument legends rather than as prose.
+
+Every colour in the app resolves to a custom property in
+[`src/theme.css`](src/theme.css) — including Tailwind's, whose palette is built
+from the same variables in the config block, so `bg-ink-800/90` and
+`rgb(var(--gl-ink-800) / 0.9)` are the same colour by construction. Severity
+colours are tuned into the same family rather than taken raw, because a pure
+red beside a muted palette reads as a bug in the page.
+
+Teal is deliberately absent from the eight colours handed to layers: the
+interface owns that hue, and a layer drawn in it would blur what the accent
+means.
+
+Controls are restyled rather than left to the browser — hairline slider tracks
+with a machined thumb, chevrons drawn in CSS, focus rings in the accent, no
+spinner buttons on numeric fields. The map is edge to edge, framed by an inset
+vignette and two corner ticks rather than by a border, over a dark basemap
+chosen so that a 2 px line in the qualitative palette reads at a glance.
 
 ## Dependencies (all CDN, no bundler)
 
-MapLibre GL JS · Turf.js · proj4js · shpjs · PapaParse · Alpine.js · Tailwind CSS
+| | |
+| --- | --- |
+| [MapLibre GL JS](https://maplibre.org/) 4.7.1 | map rendering, sources, custom WebGL layers |
+| [Turf.js](https://turfjs.org/) 7.1.0 | buffer, intersect, centroid, distance, area |
+| [proj4js](http://proj4js.org/) 2.12.1 | CRS detection and reprojection |
+| [geotiff.js](https://geotiffjs.github.io/) 2.1.3 | GeoTIFF parsing and geo-keys |
+| [shpjs](https://github.com/calvinmetcalf/shapefile-js) 4.0.4 | zipped Shapefile reading |
+| [PapaParse](https://www.papaparse.com/) 5.4.1 | delimited text |
+| [Alpine.js](https://alpinejs.dev/) 3.14.8 | reactivity and the store |
+| [Tailwind CSS](https://tailwindcss.com/) 3.4.16 | utility classes, via the play CDN |
 
-Turf and proj4 are loaded but unused in Phase 1; they are there for Phases 2–4.
-The Tailwind play CDN is fine for development — swap it for a built stylesheet
-before a production deploy.
+Basemaps are Esri's keyless canvas and imagery tiles and OpenStreetMap, each
+carrying its own attribution.
+
+The Tailwind play CDN compiles in the browser, which is the right trade for a
+no-build project but costs a few hundred milliseconds on first paint; a built
+stylesheet is the swap to make if that ever matters.
 
 ## Test fixtures
 
@@ -367,19 +317,54 @@ python fixtures/make-fixtures.py --oversize-raster fixtures/oversize-4200.tif --
 ```
 
 The first is 4200×4200 px, for the soft-limit path; the second is 51 MB, for
-the rejection path.
-
-For the size cap, pass `--big <path>` to write a >25 MB GeoJSON.
+the rejection path. For the vector size cap, pass `--big <path>` to write a
+>25 MB GeoJSON.
 
 The synthetic scene is built for band maths: vegetation reads NDVI ≈ 0.68,
 bare soil ≈ 0.03, water ≈ −0.54, and water reads NDWI ≈ 0.66 against −0.53
 over vegetation. In the six-band file the built block reads NDBI ≈ 0.19 and
-vegetation ≈ −0.42. The summer file is the same ground with the crops
-senesced and the river low: vegetation NDVI drops to ≈ 0.33 and water NDWI to
-≈ 0.48, while the built block is unchanged — a control that should look
-identical on both sides of the swipe.
+vegetation ≈ −0.42. The summer file is the same ground with the crops senesced
+and the river low: vegetation NDVI drops to ≈ 0.33 and water NDWI to ≈ 0.48,
+while the built block is unchanged — a control that should look identical on
+both sides of the swipe.
 
-## Next
+## Deploying
 
-The feature phases are done. What is left is polish: anything that is not yet
-told plainly, and the parts that still assume more than the data says.
+The site is static, so GitHub Pages needs no build. Either route works:
+
+**From a branch** — repository *Settings → Pages → Build and deployment →
+Deploy from a branch*, branch `main`, folder `/ (root)`. The root
+`index.html` forwards to `src/`, and `.nojekyll` keeps Pages from running the
+files through Jekyll.
+
+**From Actions** — the workflow in
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes the
+repository as-is on every push to `main`. Choose *GitHub Actions* as the source
+in the same settings page.
+
+Either way the whole repository is published, so the fixtures are reachable
+from the deployed site and anyone can try the app without a file of their own.
+
+Nothing about the app changes when deployed: there is no API, no key and no
+origin requirement. Every dependency is a public CDN, and file loading is
+`FileReader` and `fetch` against blob URLs, which work the same on
+`localhost` and on `github.io`.
+
+## What it is not
+
+Honest limits, so the next person does not discover them the hard way:
+
+- **Rasters are rendered whole, not tiled.** The ceiling is about 4000×4000 px,
+  and the app says so before it tries. Above that it needs a tiling strategy and
+  a worker, which is a different piece of engineering.
+- **Analysis is planar.** Buffer and distance use Turf's great-circle maths, but
+  intersect and area are computed on coordinates as given, so results drift at
+  high latitudes and across the antimeridian.
+- **Zonal statistics are O(pixels in bbox × polygons).** Fine for the file sizes
+  the app accepts; it warns before a run that will be slow and refuses one that
+  would hang the tab.
+- **Projection support is whatever proj4 can resolve** from the file's own
+  geo-keys. A raster in a CRS proj4 cannot build is placed with a warning rather
+  than silently misplaced.
+- **One session, no persistence.** Closing the tab loses the layers. That is a
+  deliberate consequence of having no backend, not an oversight.

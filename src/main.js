@@ -25,7 +25,7 @@ import * as spectralIndices from './core/spectral-indices.js';
 import * as spatialOps from './core/spatial-ops.js';
 import { runDiagnostics } from './ui/panel-integrity.js';
 
-export const VERSION = '0.7.0-phase7';
+export const VERSION = '0.8.0';
 
 const PANEL_MODULES = [dataExplorerPanel, integrityPanel, eoExplorerPanel, spatialAnalysisPanel];
 

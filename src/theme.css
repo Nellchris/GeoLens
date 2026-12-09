@@ -1,0 +1,352 @@
+/**
+ * theme.css — the visual identity, in one place.
+ *
+ * Everything that carries colour in GeoLens resolves to one of the custom
+ * properties below: the Tailwind palette in index.html is built from them, and
+ * the few colours JavaScript needs are named here as hex aliases so a change
+ * lands everywhere at once.
+ *
+ * The language is a dark instrument panel, not a dashboard: a cool graphite
+ * ground that stays out of the way of map colour, one teal accent that means
+ * "live, selected, yours to change", and a warm gold that means "look at
+ * this" without shouting. Severity colours are tuned to sit in the same
+ * family, because a raw #ff0000 next to a muted palette reads as a bug.
+ *
+ * Channel triples (not hex) so Tailwind can apply its own alpha: the config
+ * wraps each as rgb(var(--gl-x) / <alpha-value>).
+ */
+
+:root {
+  /* ── surfaces, deepest to raised ───────────────────────────────── */
+  --gl-ink-950: 5 8 12;        /* behind everything */
+  --gl-ink-900: 8 13 19;       /* map ground, deepest wells */
+  --gl-ink-800: 13 20 28;      /* sidebar */
+  --gl-ink-700: 20 29 39;      /* raised rows, active tab */
+  --gl-ink-600: 30 42 55;      /* hairlines */
+  --gl-ink-500: 45 60 77;      /* stronger borders, control edges */
+  --gl-ink-400: 62 82 103;     /* faint marks */
+
+  /* ── text, brightest to dimmest ────────────────────────────────── */
+  --gl-text-50:  242 246 250;
+  --gl-text-100: 228 235 242;
+  --gl-text-200: 207 217 228;  /* body */
+  --gl-text-300: 176 189 204;
+  --gl-text-400: 139 154 171;  /* secondary */
+  --gl-text-500: 107 123 141;  /* muted */
+  --gl-text-600: 78 93 110;    /* micro-labels */
+  --gl-text-700: 57 70 85;     /* disabled */
+  --gl-text-800: 40 51 63;
+  --gl-text-900: 26 34 44;
+
+  /* ── accent: live, selected, editable ──────────────────────────── */
+  --gl-accent-300: 111 227 210;
+  --gl-accent-400: 60 207 187;
+  --gl-accent-500: 23 184 166;
+  --gl-accent-600: 14 147 133;
+
+  /* ── secondary accent: attention without alarm ─────────────────── */
+  --gl-gold-300: 240 206 140;
+  --gl-gold-400: 232 180 81;
+  --gl-gold-500: 217 154 43;
+
+  /* ── severity, in the same family as everything else ───────────── */
+  --gl-critical-300: 243 150 147;
+  --gl-critical-400: 232 97 93;
+  --gl-critical-500: 206 71 67;
+  --gl-warn-300: 240 206 140;
+  --gl-warn-400: 232 180 81;
+  --gl-warn-500: 217 154 43;
+  --gl-ok-300: 141 216 180;
+  --gl-ok-400: 79 178 134;
+  --gl-ok-500: 56 150 109;
+
+  /* ── derived layers and measurements ───────────────────────────── */
+  --gl-derived-400: 221 111 214;
+  --gl-derived-500: 198 85 191;
+
+  /* Hex aliases for the map renderer, which draws outside the DOM. */
+  --gl-hex-accent: #17b8a6;
+  --gl-hex-gold: #e8b451;
+  --gl-hex-derived: #dd6fd6;
+  --gl-hex-ink-900: #080d13;
+
+  --gl-ring: 0 0 0 1px rgb(var(--gl-accent-500) / 0.55);
+  --gl-tick: rgb(var(--gl-ink-500));
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   Type
+   ────────────────────────────────────────────────────────────────── */
+
+html {
+  font-feature-settings: 'cv05' 1, 'cv08' 1, 'ss01' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Values are mono and tabular everywhere: columns of numbers should line up
+   whatever the digits are. */
+.font-mono,
+code,
+kbd,
+pre {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'zero' 1, 'ss02' 1;
+  letter-spacing: -0.005em;
+}
+
+::selection {
+  background: rgb(var(--gl-accent-500) / 0.3);
+  color: rgb(var(--gl-text-50));
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   Controls — the browser's own chrome has no place on an instrument
+   ────────────────────────────────────────────────────────────────── */
+
+select,
+input[type='number'],
+input[type='text'],
+input[type='search'] {
+  color-scheme: dark;
+  border-radius: 0;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, rgb(var(--gl-text-500)) 50%),
+                    linear-gradient(135deg, rgb(var(--gl-text-500)) 50%, transparent 50%);
+  background-position: right 0.75rem center, right 0.5rem center;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  padding-right: 1.5rem;
+}
+
+select:hover {
+  background-image: linear-gradient(45deg, transparent 50%, rgb(var(--gl-accent-400)) 50%),
+                    linear-gradient(135deg, rgb(var(--gl-accent-400)) 50%, transparent 50%);
+}
+
+select:focus-visible,
+input:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--gl-ring);
+}
+
+/* Number inputs: the spinner is a browser opinion, not ours. */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] { -moz-appearance: textfield; }
+
+/* Sliders: a hairline track with a machined thumb. The grab target stays
+   full height; only the paint is thin. */
+input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 2px;
+  background: rgb(var(--gl-ink-500));
+  border-radius: 0;
+}
+
+input[type='range']::-moz-range-track {
+  height: 2px;
+  background: rgb(var(--gl-ink-500));
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4.5px;
+  border-radius: 999px;
+  background: rgb(var(--gl-accent-400));
+  box-shadow: 0 0 0 1px rgb(var(--gl-ink-900)), 0 0 8px rgb(var(--gl-accent-500) / 0.45);
+  transition: transform 100ms ease, background-color 100ms ease;
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: none;
+  border-radius: 999px;
+  background: rgb(var(--gl-accent-400));
+  box-shadow: 0 0 0 1px rgb(var(--gl-ink-900)), 0 0 8px rgb(var(--gl-accent-500) / 0.45);
+}
+
+input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.18); }
+input[type='range']:active::-webkit-slider-thumb { background: rgb(var(--gl-accent-300)); }
+input[type='range']:disabled::-webkit-slider-thumb { background: rgb(var(--gl-text-700)); box-shadow: none; }
+
+input[type='checkbox'] {
+  accent-color: rgb(var(--gl-accent-500));
+}
+
+/* Every control and button eases rather than snaps. */
+button,
+select,
+input,
+a {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   Scrollbars
+   ────────────────────────────────────────────────────────────────── */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--gl-ink-500)) transparent;
+}
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--gl-ink-500));
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--gl-ink-400)); background-clip: padding-box; }
+
+/* ──────────────────────────────────────────────────────────────────
+   The map: the workspace, framed by light rather than by a border
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-map-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--gl-ink-600) / 0.55),
+    inset 0 0 90px rgb(var(--gl-ink-950) / 0.55),
+    inset 14px 0 28px -18px rgb(var(--gl-ink-950) / 0.9);
+}
+
+/* On the light basemap the same frame, at a fraction of the weight. */
+.gl-map-frame.is-light {
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--gl-ink-600) / 0.3),
+    inset 0 0 90px rgb(var(--gl-ink-950) / 0.16);
+}
+
+/* Corner ticks, the same mark the instrument blocks use, at the scale of the
+   whole workspace. */
+.gl-map-frame::before,
+.gl-map-frame::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  opacity: 0.5;
+}
+.gl-map-frame::before {
+  top: 10px; left: 10px;
+  border-top: 1px solid var(--gl-tick);
+  border-left: 1px solid var(--gl-tick);
+}
+.gl-map-frame::after {
+  bottom: 10px; right: 10px;
+  border-bottom: 1px solid var(--gl-tick);
+  border-right: 1px solid var(--gl-tick);
+}
+
+/* MapLibre's own chrome, brought into the palette. */
+.maplibregl-ctrl-group {
+  background: rgb(var(--gl-ink-800) / 0.92) !important;
+  border: 1px solid rgb(var(--gl-ink-600)) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 2px 10px rgb(var(--gl-ink-950) / 0.5) !important;
+  backdrop-filter: blur(6px);
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgb(var(--gl-ink-600)) !important;
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(82%) sepia(8%) saturate(380%) hue-rotate(170deg) brightness(92%);
+}
+
+.maplibregl-ctrl-group button:hover {
+  background: rgb(var(--gl-ink-700)) !important;
+}
+
+.maplibregl-ctrl-group button:hover .maplibregl-ctrl-icon {
+  filter: invert(72%) sepia(44%) saturate(640%) hue-rotate(123deg) brightness(95%);
+}
+
+.maplibregl-ctrl-scale {
+  background: rgb(var(--gl-ink-800) / 0.88) !important;
+  border: 1px solid rgb(var(--gl-ink-600)) !important;
+  border-top: none !important;
+  color: rgb(var(--gl-text-300)) !important;
+  font-family: ui-monospace, 'JetBrains Mono', monospace !important;
+  font-size: 10px !important;
+  letter-spacing: 0.04em;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgb(var(--gl-ink-900) / 0.8) !important;
+  font-size: 10px !important;
+}
+.maplibregl-ctrl-attrib a { color: rgb(var(--gl-text-400)) !important; }
+.maplibregl-ctrl-attrib-button { filter: invert(70%); }
+
+.maplibregl-popup-content {
+  background: rgb(var(--gl-ink-800)) !important;
+  color: rgb(var(--gl-text-200)) !important;
+  border: 1px solid rgb(var(--gl-ink-600)) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 6px 24px rgb(var(--gl-ink-950) / 0.6) !important;
+  font-size: 11px;
+}
+.maplibregl-popup-tip {
+  border-top-color: rgb(var(--gl-ink-600)) !important;
+  border-bottom-color: rgb(var(--gl-ink-600)) !important;
+}
+.maplibregl-popup-close-button { color: rgb(var(--gl-text-500)) !important; }
+
+/* ──────────────────────────────────────────────────────────────────
+   Small motions. Enough to show the app is live, never enough to wait for.
+   ────────────────────────────────────────────────────────────────── */
+
+@keyframes gl-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* A thin bar that sweeps while something is computing. */
+.gl-working {
+  position: relative;
+  overflow: hidden;
+}
+.gl-working::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgb(var(--gl-accent-400) / 0.85), transparent);
+  animation: gl-sweep 1.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -198,6 +198,19 @@ export function createAppState() {
       return layer.render;
     },
 
+    /**
+     * Record an index's statistics on the layer. Only the summary numbers go
+     * here — the Float32Array of values stays with the raster in the raw-data
+     * map, where Alpine's proxy cannot reach it.
+     */
+    recordIndex(id, indexName, stats) {
+      const layer = this.getLayer(id);
+      if (!layer) return null;
+      const { values, ...summary } = stats || {};
+      layer.metadata.indices = { ...(layer.metadata.indices || {}), [indexName]: summary };
+      return summary;
+    },
+
     // ── diagnostics ───────────────────────────────────────────────────
 
     setDiagnostic(layerId, report) {

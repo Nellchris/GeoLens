@@ -13,7 +13,10 @@
 
 import { RASTER_EXTENSIONS, MAX_RASTER_BYTES } from '../core/raster-loader.js';
 import { ingestFiles } from '../core/ingest.js';
-import { mapManager, RAMP_NAMES } from '../map/map-manager.js';
+import { mapManager, RAMP_NAMES, rampGradient } from '../map/map-manager.js';
+import {
+  INDICES, INDEX_IDS, availableIndices, defaultRoleBands, calculateIndex, describeIndexValue,
+} from '../core/spectral-indices.js';
 import { formatBytes } from '../core/vector-loader.js';
 
 /** Channel slots for composite mode, in the order the eye expects them. */
@@ -31,14 +34,11 @@ const CHANNELS = [
  */
 function presetsFor(bandCount) {
   if (bandCount < 4) return [];
-  const presets = [
+  return [
     { name: 'True colour', bands: [3, 2, 1], note: 'assumes 1=blue, 2=green, 3=red' },
-    { name: 'False colour', bands: [4, 3, 2], note: 'assumes 4=NIR — vegetation reads red' },
-  ];
-  if (bandCount >= 6) {
-    presets.push({ name: 'Agriculture', bands: [6, 5, 2], note: 'assumes SWIR in 5–6' });
-  }
-  return presets.filter((p) => p.bands.every((b) => b <= bandCount));
+    { name: 'False colour NIR', bands: [4, 3, 2], note: 'assumes 4=NIR — vegetation reads red' },
+    { name: 'Agriculture', bands: [5, 4, 3], note: 'assumes 5=SWIR — crops separate from bare soil' },
+  ].filter((p) => p.bands.every((b) => b <= bandCount));
 }
 
 export function eoExplorerComponent(store) {
@@ -83,7 +83,63 @@ export function eoExplorerComponent(store) {
     get bandCount() { return this.bands.length; },
     get presets() { return presetsFor(this.bandCount); },
     get isRgb() { return this.render.mode === 'rgb'; },
+    get isIndex() { return this.render.mode === 'index'; },
     get canComposite() { return this.bandCount >= 2; },
+
+    /** Index mode needs at least one index the raster has the bands for. */
+    get canIndex() { return availableIndices(this.bandCount).length > 0; },
+
+    /**
+     * Every index, with the ones this raster cannot produce marked rather
+     * than hidden — "NDBI needs 5 bands, you have 4" is more use than a
+     * missing entry.
+     */
+    get indexOptions() {
+      return INDEX_IDS.map((id) => {
+        const def = INDICES[id];
+        return {
+          id,
+          name: def.name,
+          title: def.title,
+          formula: def.formula,
+          minBands: def.minBands,
+          available: this.bandCount >= def.minBands,
+        };
+      });
+    },
+
+    get indexDef() { return this.render.index ? INDICES[this.render.index] : null; },
+
+    /** Summary statistics for the index on display, from the registry. */
+    get indexStats() {
+      const meta = this.meta;
+      if (!meta || !meta.indices || !this.render.index) return null;
+      return meta.indices[this.render.index] || null;
+    },
+
+    /** Which band each of the current index's roles is reading, 1-based. */
+    get indexRoleBands() {
+      if (!this.indexDef) return [];
+      return this.roleBandsFor(this.indexDef.id);
+    },
+
+    get indexGradient() {
+      return rampGradient(this.indexDef ? this.indexDef.ramp : 'viridis');
+    },
+
+    get indexRange() {
+      const stats = this.indexStats;
+      const stretch = this.render.indexStretch;
+      if (stretch && Number.isFinite(stretch.min)) return stretch;
+      if (stats) return { min: stats.min, max: stats.max };
+      return { min: -1, max: 1 };
+    },
+
+    get indexReading() {
+      const stats = this.indexStats;
+      if (!stats || !this.indexDef) return '';
+      return describeIndexValue(this.indexDef.id, stats.mean);
+    },
 
     /** The band slots the stretch controls act on, in channel order. */
     get activeChannels() {
@@ -146,7 +202,7 @@ export function eoExplorerComponent(store) {
     },
 
     get stretchLabel() {
-      const source = this.render.stretchSource;
+      const source = this.isIndex ? this.render.indexStretchSource : this.render.stretchSource;
       if (source === 'p2p98') return 'auto · 2–98%';
       if (source === 'minmax') return 'full range';
       return 'manual';
@@ -195,7 +251,134 @@ export function eoExplorerComponent(store) {
 
     setMode(mode) {
       if (mode === 'rgb' && !this.canComposite) return;
+      if (mode === 'index') {
+        if (!this.canIndex) return;
+        // Returning to index mode should land on the index you left, already
+        // computed; only a first visit has to choose and compute one.
+        const current = this.render.index;
+        if (current && INDICES[current] && this.bandCount >= INDICES[current].minBands) {
+          if (this.ensureIndex(current)) {
+            this.setRender({ mode: 'index' });
+            return;
+          }
+        }
+        const first = availableIndices(this.bandCount)[0];
+        if (first) this.selectIndex(first.id);
+        return;
+      }
       this.setRender({ mode });
+    },
+
+    // ── spectral indices ──
+
+    roleBandsFor(indexName) {
+      const stored = this.render.indexRoles && this.render.indexRoles[indexName];
+      if (Array.isArray(stored) && stored.length) return [...stored];
+      return defaultRoleBands(indexName, this.bandCount);
+    },
+
+    /**
+     * Compute an index if it is not already on this raster for these bands.
+     *
+     * The values live on the raster in the raw-data map, beside the band
+     * arrays — megabytes of Float32Array have no business in a reactive
+     * store — while the summary numbers go to the registry, where the panel
+     * can read them.
+     *
+     * @returns {object|null} the summary, or null if it cannot be computed
+     */
+    ensureIndex(indexName, roleBands = null) {
+      const layer = this.layer;
+      const def = INDICES[indexName];
+      if (!layer || !def || this.bandCount < def.minBands) return null;
+
+      const raster = store.layerData(layer.id);
+      if (!raster || !raster.bands) return null;
+
+      const bands = roleBands || this.roleBandsFor(indexName);
+      const existing = raster.indices && raster.indices[indexName];
+      const summary = this.indexStatsFor(indexName);
+      if (existing && summary && String(summary.roleBands) === String(bands)) return summary;
+
+      const arrays = bands.map((number) => raster.bands[number - 1]);
+      if (arrays.some((a) => !a)) return null;
+
+      let result;
+      try {
+        result = calculateIndex(arrays, indexName, { nodata: raster.nodata });
+      } catch (err) {
+        store.setUploadStatus('error', `Could not compute ${def.name}: ${err.message}`, {}, 'INDEX_FAILED');
+        return null;
+      }
+
+      raster.indices = { ...(raster.indices || {}), [indexName]: result };
+      return store.recordIndex(layer.id, indexName, {
+        ...result,
+        roleBands: bands,
+        computedAt: new Date().toISOString(),
+      });
+    },
+
+    indexStatsFor(indexName) {
+      const meta = this.meta;
+      return meta && meta.indices ? meta.indices[indexName] || null : null;
+    },
+
+    /** Switch to an index, computing it if this is its first showing. */
+    selectIndex(indexName) {
+      const def = INDICES[indexName];
+      if (!def || this.bandCount < def.minBands) return;
+
+      const bands = this.roleBandsFor(indexName);
+      const summary = this.ensureIndex(indexName, bands);
+      if (!summary) return;
+
+      this.setRender({
+        mode: 'index',
+        index: indexName,
+        indexRamp: def.ramp,
+        indexRoles: { ...(this.render.indexRoles || {}), [indexName]: bands },
+        indexStretch: { min: summary.min, max: summary.max },
+        indexStretchSource: 'minmax',
+      });
+    },
+
+    /** Point one of the index's roles at a different band and recompute. */
+    setIndexRole(roleIndex, bandNumber) {
+      const def = this.indexDef;
+      if (!def) return;
+      const bands = this.roleBandsFor(def.id);
+      bands[roleIndex] = Number(bandNumber);
+
+      const raster = store.layerData(this.layer.id);
+      if (raster && raster.indices) delete raster.indices[def.id];
+
+      const summary = this.ensureIndex(def.id, bands);
+      if (!summary) return;
+      this.setRender({
+        indexRoles: { ...(this.render.indexRoles || {}), [def.id]: bands },
+        indexStretch: { min: summary.min, max: summary.max },
+        indexStretchSource: 'minmax',
+      });
+    },
+
+    setIndexStretch(key, value) {
+      const current = this.indexRange;
+      this.setRender({
+        indexStretch: { ...current, [key]: Number(value) },
+        indexStretchSource: 'manual',
+      });
+    },
+
+    indexStep() {
+      const stats = this.indexStats;
+      if (!stats) return 0.01;
+      const span = stats.max - stats.min;
+      return span > 0 ? span / 400 : 0.01;
+    },
+
+    describeValue(value) {
+      return this.indexDef ? describeIndexValue(this.indexDef.id, value) : '';
     },
 
     setBand(index) { this.setRender({ band: index, mode: 'single' }); },
@@ -238,11 +421,29 @@ export function eoExplorerComponent(store) {
      * 0–255 display range on the values that are actually in the scene.
      */
     autoStretch() {
+      if (this.isIndex) {
+        const stats = this.indexStats;
+        if (!stats) return;
+        this.setRender({
+          indexStretch: { min: stats.p2, max: stats.p98 },
+          indexStretchSource: 'p2p98',
+        });
+        return;
+      }
       const stretch = this.bands.map((b) => ({ min: b.p2, max: b.p98 }));
       this.setRender({ stretch, stretchSource: 'p2p98' });
     },
 
     fullRange() {
+      if (this.isIndex) {
+        const stats = this.indexStats;
+        if (!stats) return;
+        this.setRender({
+          indexStretch: { min: stats.min, max: stats.max },
+          indexStretchSource: 'minmax',
+        });
+        return;
+      }
       const stretch = this.bands.map((b) => ({ min: b.min, max: b.max }));
       this.setRender({ stretch, stretchSource: 'minmax' });
     },
@@ -429,22 +630,28 @@ export function template() {
         <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">channels</span>
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80"
-              x-text="isRgb ? 'rgb ' + render.bands.map(b => b + 1).join('·') : 'band ' + ((render.band ?? 0) + 1)"></span>
+              x-text="isIndex ? (indexDef ? indexDef.name : 'index')
+                    : isRgb ? 'rgb ' + render.bands.map(b => b + 1).join('·')
+                    : 'band ' + ((render.band ?? 0) + 1)"></span>
         <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.channels ? '–' : '+'"></span>
       </button>
 
       <section x-show="open.channels" class="border-b border-ink-600 px-4 py-3">
-        <div class="grid grid-cols-2 gap-px bg-ink-600">
+        <div class="grid grid-cols-3 gap-px bg-ink-600">
           <button type="button" @click="setMode('single')"
-                  :class="!isRgb ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
-                  class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">single band</button>
+                  :class="(!isRgb && !isIndex) ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                  class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">single</button>
           <button type="button" @click="setMode('rgb')" :disabled="!canComposite"
                   :class="isRgb ? 'bg-ink-700 text-accent-300' : (canComposite ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
-                  class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">rgb composite</button>
+                  class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">rgb</button>
+          <button type="button" @click="setMode('index')" :disabled="!canIndex"
+                  :title="canIndex ? 'Spectral index' : 'Needs at least 4 bands'"
+                  :class="isIndex ? 'bg-ink-700 text-accent-300' : (canIndex ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
+                  class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">index</button>
         </div>
 
         <!-- single band: a row of channel switches -->
-        <div x-show="!isRgb" class="mt-3">
+        <div x-show="!isRgb && !isIndex" class="mt-3">
           <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">band</p>
           <div class="mt-1 flex flex-wrap gap-px bg-ink-600">
             <template x-for="b in bands" :key="b.index">
@@ -504,11 +711,118 @@ export function template() {
               </template>
             </div>
             <p class="mt-1 font-mono text-[9px] leading-relaxed text-slate-600">
-              Suggestions only — which band holds red or NIR depends on the sensor, and the file does not say.
+              Suggestions only — band assignments assume Sentinel-2 / Landsat order, and the file does not say.
             </p>
           </div>
         </div>
+
+        <!-- spectral index: pick the index, then say which band is which -->
+        <div x-show="isIndex" class="mt-3">
+          <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">index</p>
+          <div class="mt-1 space-y-px">
+            <template x-for="opt in indexOptions" :key="opt.id">
+              <button type="button" @click="opt.available && selectIndex(opt.id)"
+                      :disabled="!opt.available"
+                      :title="opt.available ? opt.title : opt.name + ' needs at least ' + opt.minBands + ' bands'"
+                      :class="render.index === opt.id && isIndex
+                        ? 'border-accent-500/60 bg-accent-500/10'
+                        : (opt.available ? 'border-ink-600 bg-ink-800/60 hover:border-ink-500' : 'border-ink-700 bg-ink-800/30 cursor-not-allowed')"
+                      class="flex w-full items-baseline gap-2 border px-1.5 py-1 text-left">
+                <span class="w-10 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em]"
+                      :class="render.index === opt.id && isIndex ? 'text-accent-300' : (opt.available ? 'text-slate-300' : 'text-slate-700')"
+                      x-text="opt.name"></span>
+                <span class="min-w-0 flex-1 truncate font-mono text-[9px]"
+                      :class="opt.available ? 'text-slate-500' : 'text-slate-700'"
+                      x-text="opt.formula"></span>
+                <span x-show="!opt.available" class="shrink-0 font-mono text-[9px] text-slate-700"
+                      x-text="'needs ' + opt.minBands + 'b'"></span>
+              </button>
+            </template>
+          </div>
+
+          <template x-if="indexDef">
+            <div class="mt-3">
+              <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">band roles</p>
+              <div class="mt-1 space-y-1">
+                <template x-for="(role, i) in indexDef.roles" :key="role.key">
+                  <div class="flex items-center gap-2">
+                    <span class="w-10 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-slate-400" x-text="role.label"></span>
+                    <select @change="setIndexRole(i, $event.target.value)"
+                            class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                      <template x-for="b in bands" :key="b.index">
+                        <option :value="b.index + 1" :selected="indexRoleBands[i] === b.index + 1"
+                                x-text="'Band ' + (b.index + 1) + '   ' + val(b.min) + ' – ' + val(b.max)"></option>
+                      </template>
+                    </select>
+                  </div>
+                </template>
+              </div>
+              <p class="mt-1 font-mono text-[9px] leading-relaxed text-slate-600">
+                Defaults follow the usual band order. Point a role at another band if your sensor differs —
+                the arithmetic cannot tell.
+              </p>
+            </div>
+          </template>
+        </div>
       </section>
+
+      <!-- ══ index result ═══════════════════════════════════════ -->
+      <template x-if="isIndex && indexDef && indexStats">
+        <section class="relative border-b border-ink-600 px-4 py-3.5">
+          <span class="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-ink-500"></span>
+          <span class="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-ink-500"></span>
+          <span class="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-ink-500"></span>
+          <span class="pointer-events-none absolute bottom-1.5 right-1.5 h-2 w-2 border-b border-r border-ink-500"></span>
+
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500" x-text="indexDef.title"></p>
+              <p class="mt-1.5 font-mono text-[19px] leading-none tracking-tight text-slate-50" x-text="indexDef.name"></p>
+            </div>
+            <div class="shrink-0 text-right">
+              <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">mean</p>
+              <p class="mt-1.5 font-mono text-[19px] leading-none tracking-tight text-slate-50" x-text="indexStats.mean.toFixed(3)"></p>
+            </div>
+          </div>
+
+          <p class="mt-2 font-mono text-[10px] text-slate-400" x-text="indexDef.formula"></p>
+
+          <dl class="mt-2.5 grid grid-cols-[4.75rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[10px]">
+            <dt class="uppercase tracking-[0.12em] text-slate-600">bands</dt>
+            <dd class="text-slate-300">
+              <template x-for="(role, i) in indexDef.roles" :key="role.key">
+                <span class="mr-2">
+                  <span class="text-slate-500" x-text="role.label + ' '"></span><span x-text="'B' + indexRoleBands[i]"></span>
+                </span>
+              </template>
+            </dd>
+            <dt class="uppercase tracking-[0.12em] text-slate-600">range</dt>
+            <dd class="text-slate-300" x-text="indexStats.min.toFixed(3) + ' … ' + indexStats.max.toFixed(3)"></dd>
+            <dt class="uppercase tracking-[0.12em] text-slate-600">valid px</dt>
+            <dd class="text-slate-300" x-text="num(indexStats.validCount)"></dd>
+            <dt class="uppercase tracking-[0.12em] text-slate-600">no value</dt>
+            <dd :class="indexStats.invalidCount ? 'text-amber-400' : 'text-slate-500'">
+              <span x-text="num(indexStats.invalidCount)"></span>
+              <span class="text-slate-600"> nodata or ÷0 — drawn transparent</span>
+            </dd>
+          </dl>
+
+          <!-- legend -->
+          <div class="mt-3">
+            <div class="h-2.5 w-full ring-1 ring-ink-600" :style="'background:' + indexGradient"></div>
+            <div class="mt-1 flex items-baseline justify-between font-mono text-[9px] text-slate-500">
+              <span x-text="Number(indexRange.min).toFixed(2)"></span>
+              <span class="text-slate-600" x-text="'display range · ' + stretchLabel"></span>
+              <span x-text="Number(indexRange.max).toFixed(2)"></span>
+            </div>
+            <p class="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+              <span class="font-mono text-slate-400" x-text="'mean ' + indexStats.mean.toFixed(3)"></span>
+              <span x-text="' — ' + indexReading + '.'"></span>
+            </p>
+            <p class="mt-0.5 text-[10px] leading-relaxed text-slate-600" x-text="indexDef.reads"></p>
+          </div>
+        </section>
+      </template>
 
       <!-- ══ stretch ════════════════════════════════════════════ -->
       <button type="button" @click="open.stretch = !open.stretch"
@@ -531,7 +845,40 @@ export function template() {
           </button>
         </div>
 
-        <div class="mt-3 space-y-3">
+        <!-- index display range -->
+        <template x-if="isIndex && indexStats">
+          <div class="mt-3">
+            <div class="flex items-baseline gap-2">
+              <span class="font-mono text-[10px] font-semibold text-accent-300" x-text="indexDef.name"></span>
+              <span class="h-px flex-1 bg-ink-700"></span>
+              <span class="font-mono text-[9px] text-slate-500"
+                    x-text="'data ' + indexStats.min.toFixed(3) + ' – ' + indexStats.max.toFixed(3)"></span>
+            </div>
+
+            <label class="mt-1 flex items-center gap-2">
+              <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">min</span>
+              <input type="range" :min="indexStats.min" :max="indexStats.max" :step="indexStep()"
+                     :value="indexRange.min" @input="setIndexStretch('min', $event.target.value)"
+                     class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+              <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="Number(indexRange.min).toFixed(3)"></span>
+            </label>
+
+            <label class="mt-0.5 flex items-center gap-2">
+              <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">max</span>
+              <input type="range" :min="indexStats.min" :max="indexStats.max" :step="indexStep()"
+                     :value="indexRange.max" @input="setIndexStretch('max', $event.target.value)"
+                     class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+              <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="Number(indexRange.max).toFixed(3)"></span>
+            </label>
+
+            <p class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+              Narrow the range to spend the whole ramp on the values you care about —
+              clipping NDVI to 0 … 0.8 pulls apart the vegetated end.
+            </p>
+          </div>
+        </template>
+
+        <div x-show="!isIndex" class="mt-3 space-y-3">
           <template x-for="c in activeChannels" :key="c.slot">
             <div>
               <div class="flex items-baseline gap-2">
@@ -574,7 +921,10 @@ export function template() {
         </label>
 
         <p class="mt-2 font-mono text-[9px] leading-relaxed text-slate-600">
-          Display scaling only — the band values themselves are untouched.
+          Display scaling only — the values themselves are untouched.
+          <span x-show="isIndex && indexDef && indexDef.ramp === 'ndvi'">
+            NDVI keeps white pinned to zero whatever the range, so the sign of a pixel stays readable.
+          </span>
         </p>
       </section>
 

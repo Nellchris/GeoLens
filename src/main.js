@@ -21,9 +21,10 @@ import * as geometryValidator from './core/geometry-validator.js';
 import * as attributes from './core/attributes.js';
 import * as rasterLoader from './core/raster-loader.js';
 import * as ingest from './core/ingest.js';
+import * as spectralIndices from './core/spectral-indices.js';
 import { runDiagnostics } from './ui/panel-integrity.js';
 
-export const VERSION = '0.4.0-phase4';
+export const VERSION = '0.5.0-phase5';
 
 const PANEL_MODULES = [dataExplorerPanel, integrityPanel, eoExplorerPanel, spatialAnalysisPanel];
 
@@ -82,7 +83,7 @@ function boot(Alpine) {
     store,
     mapManager,
     panels: PANELS,
-    core: { vectorLoader, crsUtils, geometryValidator, attributes, rasterLoader, ingest },
+    core: { vectorLoader, crsUtils, geometryValidator, attributes, rasterLoader, ingest, spectralIndices },
     runDiagnostics: (layerId) => runDiagnostics(store, store.getLayer(layerId)),
     /** Load a File exactly as the Data Explorer does (validate → parse → add). */
     async loadFile(file) {

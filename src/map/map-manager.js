@@ -159,7 +159,15 @@ export class MapManager {
       this.ready = true;
       this.map.resize();
       const pending = this.queue.splice(0);
-      for (const fn of pending) fn();
+      for (const fn of pending) {
+        // Each task stands alone: a layer that fails to draw must not strand
+        // the layers queued behind it.
+        try {
+          fn();
+        } catch (err) {
+          console.error('[map-manager] queued task failed', err);
+        }
+      }
     };
     this.map.on('style.load', markReady);
     this.map.on('load', markReady);
@@ -410,6 +418,7 @@ export class MapManager {
       canvas,
       raster,
       coordinates,
+      lastRender: renderKey(render),
     });
   }
 
@@ -454,6 +463,14 @@ export class MapManager {
     const render = entry.pendingRender;
     if (!render) return;
     entry.pendingRender = null;
+
+    // A layer added while the map was still loading draws once from its own
+    // render options, and the queued update that follows asks for exactly the
+    // same picture. Re-pushing it would abort the image request already in
+    // flight for no change on screen.
+    const key = renderKey(render);
+    if (key === entry.lastRender) return;
+    entry.lastRender = key;
 
     renderRasterToCanvas(entry.canvas, entry.raster, render);
 
@@ -578,7 +595,15 @@ export class MapManager {
       this.ready = true;
       for (const layer of layers) this._addLayerNow(layer);
       const pending = this.queue.splice(0);
-      for (const fn of pending) fn();
+      for (const fn of pending) {
+        // Each task stands alone: a layer that fails to draw must not strand
+        // the layers queued behind it.
+        try {
+          fn();
+        } catch (err) {
+          console.error('[map-manager] queued task failed', err);
+        }
+      }
     });
   }
 
@@ -1042,6 +1067,18 @@ export const mapManager = new MapManager();
 
 // ── Raster compositing ──────────────────────────────────────────────────────
 
+/** A comparable snapshot of render options, for skipping redundant redraws. */
+function renderKey(render = {}) {
+  try {
+    return JSON.stringify([
+      render.mode, render.band, render.bands, render.stretch,
+      render.ramp, render.opacity, render.index, render.indexRamp, render.indexStretch,
+    ]);
+  } catch (err) {
+    return Math.random().toString(36);   // never equal: redraw rather than skip
+  }
+}
+
 /**
  * Colour ramps for single-band display, as 256-entry lookup tables.
  *
@@ -1052,6 +1089,21 @@ export const mapManager = new MapManager();
  * classification that isn't there.
  */
 const RAMP_ANCHORS = {
+  // Index ramps. NDVI diverges because its zero means something — bare ground
+  // between water below and vegetation above — so white is pinned there
+  // rather than drifting to the middle of whatever range is on display.
+  ndvi: [
+    [94, 60, 24], [140, 98, 57], [193, 154, 107], [229, 206, 170],
+    [247, 247, 243], [182, 215, 168], [109, 179, 102], [49, 136, 62], [14, 82, 38],
+  ],
+  ndwi: [
+    [166, 138, 100], [202, 183, 148], [225, 219, 196], [176, 206, 214],
+    [104, 168, 201], [45, 116, 178], [16, 62, 125],
+  ],
+  ndbi: [
+    [37, 78, 134], [70, 136, 178], [146, 197, 206], [240, 231, 184],
+    [240, 179, 97], [217, 112, 57], [162, 48, 40],
+  ],
   viridis: [
     [68, 1, 84], [72, 40, 120], [62, 74, 137], [49, 104, 142], [38, 130, 142],
     [31, 158, 137], [53, 183, 121], [109, 205, 89], [180, 222, 44], [253, 231, 37],
@@ -1087,7 +1139,21 @@ export function colorRamp(name) {
   return lut;
 }
 
+/** Ramps offered for plain single-band display. */
 export const RAMP_NAMES = ['gray', 'viridis', 'magma', 'inferno'];
+
+/** Ramps whose midpoint is anchored at zero rather than mid-range. */
+const DIVERGING_RAMPS = new Set(['ndvi']);
+
+/** A CSS gradient for a ramp, for legends and swatches. */
+export function rampGradient(name) {
+  const anchors = RAMP_ANCHORS[name];
+  if (!anchors) return 'linear-gradient(90deg,#000,#fff)';
+  const stops = anchors.map((c, i) => (
+    `rgb(${c[0]},${c[1]},${c[2]}) ${((i / (anchors.length - 1)) * 100).toFixed(1)}%`
+  ));
+  return `linear-gradient(90deg,${stops.join(',')})`;
+}
 
 /** Clamp a band value into 0–255 for the given display range. */
 function scaler(min, max) {
@@ -1133,9 +1199,50 @@ export function renderRasterToCanvas(canvas, raster, render = {}) {
   const out = image.data;
   const nodata = raster.nodata;
   const hasNodata = nodata !== null && nodata !== undefined && Number.isFinite(nodata);
-  const mode = render.mode === 'rgb' && bands.length >= 2 ? 'rgb' : 'single';
 
-  if (mode === 'rgb') {
+  const indexResult = render.mode === 'index' && raster.indices
+    ? raster.indices[render.index]
+    : null;
+  const mode = indexResult ? 'index'
+    : render.mode === 'rgb' && bands.length >= 2 ? 'rgb'
+    : 'single';
+
+  if (mode === 'index') {
+    // Index values are already physically meaningful, so the display range is
+    // the only decision left. NaN — nodata, or a zero denominator — is drawn
+    // transparent: an invalid pixel must not read as a value.
+    const values = indexResult.values;
+    const range = render.indexStretch
+      && Number.isFinite(render.indexStretch.min) && Number.isFinite(render.indexStretch.max)
+      ? render.indexStretch
+      : { min: indexResult.min, max: indexResult.max };
+    const lut = colorRamp(render.indexRamp || 'viridis') || colorRamp('viridis');
+    const diverging = DIVERGING_RAMPS.has(render.indexRamp);
+    const low = Math.min(range.min, range.max);
+    const high = Math.max(range.min, range.max);
+    const span = high - low;
+    const negativeSpan = Math.max(1e-9, -Math.min(low, -1e-9));
+    const positiveSpan = Math.max(1e-9, Math.max(high, 1e-9));
+
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
+      const v = values[i];
+      if (!Number.isFinite(v)) { out[p + 3] = 0; continue; }
+
+      let t;
+      if (diverging) {
+        t = v >= 0 ? 0.5 + 0.5 * (v / positiveSpan) : 0.5 - 0.5 * (v / -negativeSpan);
+      } else {
+        t = span === 0 ? 0.5 : (v - low) / span;
+      }
+      t = t <= 0 ? 0 : t >= 1 ? 1 : t;
+
+      const slot = Math.round(t * 255) * 3;
+      out[p] = lut[slot];
+      out[p + 1] = lut[slot + 1];
+      out[p + 2] = lut[slot + 2];
+      out[p + 3] = 255;
+    }
+  } else if (mode === 'rgb') {
     const picks = (render.bands || [0, 1, 2]).map((i) => Math.min(bands.length - 1, Math.max(0, i | 0)));
     const [rB, gB, bB] = picks.map((i) => bands[i]);
     const [rR, gR, bR] = picks.map((i) => rangeFor(render, i, raster.stats));

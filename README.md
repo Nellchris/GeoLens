@@ -4,8 +4,9 @@ A client-side geospatial workbench. Everything — parsing, geometry, rendering 
 runs in the browser; there is no backend and no build step, so the `src/` folder
 can be served as-is from GitHub Pages.
 
-**Status: Phase 4 complete** — the vector workflow is finished (load, inspect,
-validate, style, export) and rasters now load, render and stretch.
+**Status: Phase 5 complete** — the vector workflow is finished (load, inspect,
+validate, style, export), rasters load, render and stretch, and band maths
+(NDVI, NDWI, NDBI) runs over them.
 
 ## Run it
 
@@ -131,6 +132,43 @@ re-encodes the canvas as a PNG for MapLibre: imperceptible at 256 px, about a
 second at the ceiling, which is why changes are debounced rather than applied
 per mouse-move. Tiled rendering and workers are out of scope for this phase.
 
+## What Phase 5 adds
+
+Band maths on top of the Phase 4 rendering: pick an index instead of a band
+and the same canvas pipeline draws it through a ramp chosen for that index.
+
+- **spectral-indices.js**: `calculateIndex(bandArrays, name)` over typed
+  arrays, returning the values plus statistics taken over valid pixels only.
+  Every index here is a normalised difference — NDVI `(NIR − Red)/(NIR + Red)`,
+  NDWI `(Green − NIR)/(Green + NIR)`, NDBI `(SWIR − NIR)/(SWIR + NIR)` — so one
+  loop serves all three.
+- **Invalid stays invalid.** Nodata in either input gives NaN, and a zero
+  denominator gives NaN rather than a number, because `(a − b) / 0` has no
+  defensible value. NaN draws transparent, so an invalid pixel never looks
+  like a reading, and the result header counts them.
+- **Which band is NIR is a guess.** A GeoTIFF does not say, so the defaults
+  follow the usual Sentinel-2 / Landsat order and each role has a dropdown to
+  say otherwise. Changing one recomputes the index. The same caveat applies to
+  the composite presets — True colour (3,2,1), False colour NIR (4,3,2) and
+  Agriculture (5,4,3) are offered as suggestions, and only when the file has
+  enough bands.
+- **Ramps carry meaning**: NDVI diverges brown → white → green with white
+  pinned to zero whatever the display range, so the sign of a pixel stays
+  readable; NDWI runs tan → blue; NDBI cool → warm. The legend shows the ramp
+  with the display range, the mean and a plain reading of it.
+- **Stretch applies to index values** as it does to bands — clipping NDVI to
+  0 … 0.8 spends the whole ramp on vegetation — and auto-stretch takes the
+  2nd–98th percentile of the index rather than of any band.
+- Each mode keeps its own settings. Switching single → RGB → index → single
+  returns to the band, the composite and the index you left.
+- Index values live beside the band arrays in the raw-data map; only the
+  summary numbers reach the registry. A 4000×4000 index is 64 MB of
+  Float32Array and has no business in a reactive store.
+
+Indices need at least four bands (five for NDBI), so index mode is disabled
+for single-band files and each index that the file cannot support is shown
+greyed out with the band count it needs, rather than hidden.
+
 ## Architecture
 
 ```
@@ -145,16 +183,15 @@ src/
     raster-loader.js      GeoTIFF parsing, band statistics, placement
     ingest.js             routes an uploaded file to the right loader
     crs-utils.js          detectCRS, checkAxisSwap, reproject, swapAxes, bbox
-    raster-loader.js      placeholder — Phase 3
-    spectral-indices.js   placeholder — Phase 3
-    spatial-ops.js        placeholder — Phase 4
+    spectral-indices.js   NDVI / NDWI / NDBI over typed arrays, with statistics
+    spatial-ops.js        placeholder — Phase 6
   map/
     map-manager.js        the only module that talks to MapLibre
   ui/
     panel-data-explorer.js    functional
     panel-integrity.js        functional — runner + diagnostic readout
-    panel-eo-explorer.js      placeholder — Phase 3
-    panel-spatial-analysis.js placeholder — Phase 4
+    panel-eo-explorer.js      functional — bands, composites, indices
+    panel-spatial-analysis.js placeholder — Phase 6
 ```
 
 **The registry is the spine.** `$store.app.layers` is the single source of truth.
@@ -213,7 +250,8 @@ python fixtures/make-fixtures.py
 | `integrity-bng-27700.geojson` | declared EPSG:27700 with eastings/northings |
 | `attributes-mixed.geojson` | ragged attributes, a mixed-type field, numeric values that sort differently as text |
 | `large-points-640.geojson` | 640 points, for the pagination path |
-| `eo-4band-256.tif` | 4-band 256×256 GeoTIFF over Rome, WGS 84, nodata border, saturated outliers |
+| `eo-4band-256.tif` | 4-band 256×256 GeoTIFF over Rome, WGS 84, nodata border, saturated outliers; bands differentiated so NDVI and NDWI mean something |
+| `eo-6band-192.tif` | the same scene with SWIR, for NDBI and the Agriculture preset |
 | `eo-singleband-256.tif` | single-band 256×256 GeoTIFF over west London |
 | `eo-webmercator-128.tif` | 3-band EPSG:3857 GeoTIFF, for the reprojected-placement path |
 
@@ -230,7 +268,12 @@ the rejection path.
 
 For the size cap, pass `--big <path>` to write a >25 MB GeoJSON.
 
+The synthetic scene is built for band maths: vegetation reads NDVI ≈ 0.68,
+bare soil ≈ 0.03, water ≈ −0.54, and water reads NDWI ≈ 0.66 against −0.53
+over vegetation. In the six-band file the built block reads NDBI ≈ 0.19 and
+vegetation ≈ −0.42.
+
 ## Next
 
-Phase 3 — EO Explorer. Not started; `raster-loader.js`, `spectral-indices.js`
-and `panel-eo-explorer.js` are where it lands.
+Phase 6 — Spatial Analysis. Not started; `spatial-ops.js` and
+`panel-spatial-analysis.js` are where it lands.

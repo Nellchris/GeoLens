@@ -1,0 +1,15 @@
+station_id,name,latitude,longitude,elevation_m
+GB-EDI,Edinburgh,55.9533,-3.1883,47
+GB-GLA,Glasgow,55.8642,-4.2518,40
+GB-NCL,Newcastle,54.9783,-1.6178,40
+GB-LDS,Leeds,53.8008,-1.5491,62
+GB-MAN,Manchester,53.4808,-2.2426,38
+GB-LIV,Liverpool,53.4084,-2.9916,70
+GB-BHM,Birmingham,52.4862,-1.8904,140
+GB-CDF,Cardiff,51.4816,-3.1791,9
+GB-BRS,Bristol,51.4545,-2.5879,11
+GB-LON,London,51.5072,-0.1276,11
+GB-SOU,Southampton,50.9097,-1.4044,7
+GB-PLY,Plymouth,50.3755,-4.1427,25
+GB-BAD,Bad row (no coords),,,0
+GB-OOR,Out of range,951.0,-1.0,0

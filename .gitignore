@@ -1,0 +1,9 @@
+# OS / editor cruft
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+
+# Generated oversize test data (see fixtures/make-fixtures.py --big)
+*.big.geojson
+fixtures/huge*.geojson

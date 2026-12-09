@@ -1,0 +1,183 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hyde Park",
+    "kind": "park",
+    "area_ha": 142
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.1757,
+       51.5073
+      ],
+      [
+       -0.1527,
+       51.5128
+      ],
+      [
+       -0.1497,
+       51.5075
+      ],
+      [
+       -0.1663,
+       51.5024
+      ],
+      [
+       -0.1757,
+       51.5073
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Regent's Park",
+    "kind": "park",
+    "area_ha": 166
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.17,
+       51.524
+      ],
+      [
+       -0.146,
+       51.5265
+      ],
+      [
+       -0.144,
+       51.532
+      ],
+      [
+       -0.162,
+       51.5345
+      ],
+      [
+       -0.176,
+       51.529
+      ],
+      [
+       -0.17,
+       51.524
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Thames reach",
+    "kind": "river"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -0.22,
+      51.472
+     ],
+     [
+      -0.18,
+      51.486
+     ],
+     [
+      -0.14,
+      51.489
+     ],
+     [
+      -0.118,
+      51.507
+     ],
+     [
+      -0.078,
+      51.508
+     ],
+     [
+      -0.03,
+      51.506
+     ],
+     [
+      0.005,
+      51.502
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Camden",
+    "kind": "district"
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -0.148,
+        51.538
+       ],
+       [
+        -0.128,
+        51.54
+       ],
+       [
+        -0.125,
+        51.547
+       ],
+       [
+        -0.146,
+        51.546
+       ],
+       [
+        -0.148,
+        51.538
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "St Paul's",
+    "kind": "landmark"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.0984,
+     51.5138
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tower Bridge",
+    "kind": "landmark"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.0754,
+     51.5055
+    ]
+   }
+  }
+ ]
+}

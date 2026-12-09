@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GeoLens — Geospatial Workbench</title>
+
+  <!-- MapLibre GL JS -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <!-- Geospatial libs (globals: turf, proj4, shp, Papa) -->
+  <script src="https://unpkg.com/@turf/turf@7.1.0/turf.min.js"></script>
+  <script src="https://unpkg.com/proj4@2.12.1/dist/proj4.js"></script>
+  <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
+  <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <!-- Tailwind (play CDN — no build step) -->
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink:   { 900: '#0b0f14', 800: '#11171f', 700: '#1a222d', 600: '#232e3c', 500: '#36465a' },
+            accent:{ 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' }
+          },
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    [x-cloak] { display: none !important; }
+    .scroll-slim::-webkit-scrollbar { width: 8px; }
+    .scroll-slim::-webkit-scrollbar-thumb { background: #36465a; border-radius: 4px; }
+    .scroll-slim::-webkit-scrollbar-track { background: transparent; }
+    .maplibregl-ctrl-attrib { font-size: 10px; }
+  </style>
+
+  <!-- App modules first, so the Alpine store is registered before Alpine boots -->
+  <script type="module" src="./main.js"></script>
+  <!-- Alpine last: deferred scripts run in document order -->
+  <script defer src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js"></script>
+</head>
+
+<body class="h-full bg-ink-900 text-slate-200 font-sans antialiased overflow-hidden">
+  <div class="flex h-full w-full" x-data x-cloak>
+
+    <!-- ───────────────────────── Sidebar ───────────────────────── -->
+    <aside class="flex h-full w-[23rem] shrink-0 flex-col border-r border-ink-600 bg-ink-800">
+
+      <!-- Brand -->
+      <header class="flex items-center gap-3 border-b border-ink-600 px-4 py-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-md bg-accent-500/15 ring-1 ring-accent-500/40">
+          <svg viewBox="0 0 24 24" class="h-5 w-5 text-accent-400" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M15.8 15.8 21 21" stroke-linecap="round" />
+            <path d="M4.5 11h13M11 4.5c2.2 2.2 2.2 10.8 0 13M11 4.5c-2.2 2.2-2.2 10.8 0 13" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="truncate text-sm font-semibold tracking-wide text-white">GeoLens</h1>
+          <p class="truncate text-[11px] text-slate-400">Client-side geospatial workbench</p>
+        </div>
+      </header>
+
+      <!-- Panel tabs -->
+      <nav class="grid grid-cols-2 gap-px border-b border-ink-600 bg-ink-600/60 p-px" aria-label="Panels">
+        <template x-for="tab in $store.app.panels" :key="tab.id">
+          <button
+            type="button"
+            @click="$store.app.setActivePanel(tab.id)"
+            :aria-current="$store.app.activePanel === tab.id ? 'page' : false"
+            :title="tab.enabled ? tab.label : tab.label + ' — preview, lands in a later phase'"
+            :class="$store.app.activePanel === tab.id
+              ? 'bg-ink-700 text-accent-400 shadow-[inset_2px_0_0_0_theme(colors.accent.500)]'
+              : tab.enabled
+                ? 'bg-ink-800 text-slate-300 hover:bg-ink-700/70 hover:text-white'
+                : 'bg-ink-800 text-slate-500 hover:bg-ink-700/50 hover:text-slate-300'"
+            class="px-3 py-2.5 text-left text-[11px] font-medium leading-tight transition-colors">
+            <span x-text="tab.label"></span>
+            <span x-show="!tab.enabled" class="ml-1 align-middle text-[9px] uppercase tracking-wider text-slate-600">soon</span>
+          </button>
+        </template>
+      </nav>
+
+      <!-- Panel body -->
+      <div class="min-h-0 flex-1 overflow-y-auto scroll-slim">
+        <!-- Panel markup is injected by main.js from each panel module before Alpine boots -->
+        <div data-panel-mount="data"      x-show="$store.app.activePanel === 'data'"></div>
+        <div data-panel-mount="integrity" x-show="$store.app.activePanel === 'integrity'"></div>
+        <div data-panel-mount="eo"        x-show="$store.app.activePanel === 'eo'"></div>
+        <div data-panel-mount="spatial"   x-show="$store.app.activePanel === 'spatial'"></div>
+      </div>
+
+      <!-- Status bar -->
+      <footer class="border-t border-ink-600 px-4 py-2 text-[11px] text-slate-500">
+        <div class="flex items-center justify-between">
+          <span>
+            <span x-text="$store.app.layers.length"></span>
+            layer<span x-show="$store.app.layers.length !== 1">s</span>
+          </span>
+          <span class="font-mono" x-text="$store.app.totalFeatures().toLocaleString() + ' features'"></span>
+        </div>
+      </footer>
+    </aside>
+
+    <!-- ───────────────────────── Map ───────────────────────── -->
+    <main class="relative min-w-0 flex-1">
+      <div id="map" class="absolute inset-0 bg-ink-900"></div>
+
+      <!-- Map overlay: empty state -->
+      <div x-show="$store.app.layers.length === 0"
+           class="pointer-events-none absolute left-1/2 top-6 -translate-x-1/2 rounded-lg border border-ink-600 bg-ink-800/90 px-4 py-2 text-xs text-slate-400 shadow-lg backdrop-blur">
+        Upload a GeoJSON, zipped Shapefile or CSV in <span class="text-slate-200">Data Explorer</span> to begin.
+      </div>
+
+      <!-- Map overlay: parse in flight -->
+      <div x-show="$store.app.uploadStatus.state === 'loading'"
+           class="pointer-events-none absolute left-1/2 top-6 -translate-x-1/2 flex items-center gap-2 rounded-lg border border-accent-500/40 bg-ink-800/95 px-4 py-2 text-xs text-accent-400 shadow-lg backdrop-blur">
+        <svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round" />
+        </svg>
+        <span x-text="$store.app.uploadStatus.message || 'Parsing…'"></span>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

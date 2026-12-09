@@ -452,7 +452,31 @@ class Lcg:
         return self.state % span
 
 
-def build_scene_4band(width=256, height=256, with_swir=False):
+# Surface reflectances per season, in band order: blue, green, red, NIR,
+# SWIR1, SWIR2. "summer" is the same ground three months on and dry: the crops
+# have senesced (NIR down, red up), the river is lower, and the built block is
+# unchanged, which is the point of comparing two dates at all.
+SEASONS = {
+    "spring": {
+        "water": (1500, 1280, 880, 260, 200, 140),
+        "built": (1850, 1980, 2150, 2050, 3000, 2750),
+        "soil":  (980, 1160, 1380, 1480, 2600, 2400),
+        "veg":   (820, 1120, 690, 3650, 1500, 900),
+        "veg_scale": 1.0,
+        "river_width": 10,
+    },
+    "summer": {
+        "water": (1420, 1180, 980, 420, 360, 260),
+        "built": (1850, 1980, 2150, 2050, 3000, 2750),
+        "soil":  (1120, 1340, 1620, 1500, 2900, 2700),
+        "veg":   (980, 1290, 1150, 2300, 2100, 1450),
+        "veg_scale": 0.78,
+        "river_width": 6,
+    },
+}
+
+
+def build_scene_4band(width=256, height=256, with_swir=False, season="spring"):
     """
     A synthetic scene whose bands are meant to behave under band maths:
     vegetation is bright in NIR and dark in red (high NDVI), the river is the
@@ -464,14 +488,17 @@ def build_scene_4band(width=256, height=256, with_swir=False):
     so an unstretched render looks as flat as real imagery does.
     """
     rng = Lcg(7)
+    palette = SEASONS[season]
     size = width * height
     blue, green, red, nir = ([0] * size for _ in range(4))
     swir1, swir2 = [0] * size, [0] * size
 
     veg_centres = [(70, 60, 34), (190, 180, 44), (120, 205, 26), (210, 70, 20)]
     scale = width / 256.0
-    veg_centres = [(int(x * scale), int(y * scale), max(6, int(r * scale))) for x, y, r in veg_centres]
+    veg_scale = scale * palette["veg_scale"]
+    veg_centres = [(int(x * scale), int(y * scale), max(5, int(r * veg_scale))) for x, y, r in veg_centres]
     margin = max(2, int(4 * scale))
+    river = max(3, int(palette["river_width"] * scale))
 
     for y in range(height):
         for x in range(width):
@@ -481,20 +508,16 @@ def build_scene_4band(width=256, height=256, with_swir=False):
             if x < margin or y < margin or x >= width - margin or y >= height - margin:
                 continue                                  # nodata border, left at 0
 
-            if abs((x - y) + int(18 * scale)) < max(4, int(10 * scale)):
-                # water: bright-ish in green, very dark in NIR and SWIR
-                b, g, r, ir, s1, s2 = 1500, 1280, 880, 260, 200, 140
+            if abs((x - y) + int(18 * scale)) < river:
+                b, g, r, ir, s1, s2 = palette["water"]
             elif int(158 * scale) <= x <= int(232 * scale) and int(38 * scale) <= y <= int(112 * scale):
                 grid = 90 if (x // max(1, int(9 * scale)) + y // max(1, int(9 * scale))) % 2 == 0 else 0
-                # built: moderate everywhere, brightest in SWIR
-                b, g, r, ir, s1, s2 = 1850 + grid, 1980 + grid, 2150 + grid, 2050 + grid, 3000 + grid, 2750 + grid
+                b, g, r, ir, s1, s2 = [v + grid for v in palette["built"]]
             else:
-                # bare soil: red a shade above NIR-ish, so NDVI lands near zero
-                b, g, r, ir, s1, s2 = 980, 1160, 1380, 1480, 2600, 2400
+                b, g, r, ir, s1, s2 = palette["soil"]
                 for cx, cy, rad in veg_centres:
                     if (x - cx) ** 2 + (y - cy) ** 2 < rad * rad:
-                        # vegetation: NIR far above red, SWIR suppressed
-                        b, g, r, ir, s1, s2 = 820, 1120, 690, 3650, 1500, 900
+                        b, g, r, ir, s1, s2 = palette["veg"]
                         break
 
             blue[i], green[i], red[i], nir[i] = b + n, g + n, r + n, ir + n
@@ -556,6 +579,13 @@ def build_raster_fixtures(out):
     # 4-band, 256x256, WGS 84, over Rome.
     size = write_geotiff(
         out("eo-4band-256.tif"), build_scene_4band(), 256, 256,
+        origin=(12.40, 41.95), pixel_size=(0.0008, 0.0008),
+        epsg=4326, bits=16, nodata=0,
+    )
+    # The same ground, same extent, three months on and dry: the second date
+    # for the swipe comparison.
+    write_geotiff(
+        out("eo-4band-256-summer.tif"), build_scene_4band(season="summer"), 256, 256,
         origin=(12.40, 41.95), pixel_size=(0.0008, 0.0008),
         epsg=4326, bits=16, nodata=0,
     )
@@ -668,6 +698,7 @@ def main():
                  "integrity-broken.geojson", "integrity-swapped-axes.geojson",
                  "integrity-bng-27700.geojson", "attributes-mixed.geojson",
                  "large-points-640.geojson", "eo-4band-256.tif",
+                 "eo-4band-256-summer.tif",
                  "eo-singleband-256.tif", "eo-6band-192.tif",
                  "eo-webmercator-128.tif"):
         print(f"{name:34} {os.path.getsize(out(name)):>10,} bytes")

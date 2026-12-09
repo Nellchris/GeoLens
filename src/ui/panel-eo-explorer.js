@@ -46,7 +46,9 @@ export function eoExplorerComponent(store) {
     selectedLayerId: null,
     dragging: false,
     busy: false,
-    open: { upload: true, info: true, channels: true, stretch: true },
+    open: { upload: true, info: true, compare: true, channels: true, stretch: true },
+    /** What each raster's visibility was before compare mode took over. */
+    visibilityBefore: {},
     channels: CHANNELS,
     ramps: RAMP_NAMES,
     maxLabel: formatBytes(MAX_RASTER_BYTES),
@@ -54,6 +56,11 @@ export function eoExplorerComponent(store) {
     extensionHint: RASTER_EXTENSIONS.join(' · '),
 
     init() {
+      // The divider reports every frame of a drag; the registry is the one
+      // place the position lives, so the panel's readout and the map's clip
+      // can never disagree.
+      mapManager.onCompareSplit = (split) => store.setCompare({ split });
+
       // Follow the registry: show a raster the moment it arrives, however it
       // was loaded — the Data Explorer's dropzone takes GeoTIFFs too — and let
       // go of one that has been removed.
@@ -82,6 +89,24 @@ export function eoExplorerComponent(store) {
     get bands() { return (this.meta && this.meta.bands) || []; },
     get bandCount() { return this.bands.length; },
     get presets() { return presetsFor(this.bandCount); },
+    get compare() { return store.compare; },
+    get comparing() { return store.compare.active; },
+    get canCompare() { return store.canCompare; },
+    get splitPercent() { return Math.round(store.compare.split * 100); },
+
+    /** Which side of the comparison a layer is on, for the selector chips. */
+    sideOf(layerId) {
+      if (!this.comparing) return '';
+      if (store.compare.leftId === layerId) return 'A';
+      if (store.compare.rightId === layerId) return 'B';
+      return '';
+    },
+
+    nameOf(layerId) {
+      const layer = store.getLayer(layerId);
+      return layer ? layer.name : '—';
+    },
+
     get isRgb() { return this.render.mode === 'rgb'; },
     get isIndex() { return this.render.mode === 'index'; },
     get canComposite() { return this.bandCount >= 2; },
@@ -247,6 +272,86 @@ export function eoExplorerComponent(store) {
     setRender(patch) {
       if (!this.layer) return;
       store.updateLayerRender(this.layer.id, patch);
+    },
+
+    // ── swipe comparison ──
+
+    /**
+     * Enter or leave the comparison. Entering shows the two chosen rasters
+     * and hides the rest, because a third raster stacked under the swipe
+     * would be invisible but still change what you see through the gaps.
+     * Leaving puts every raster's visibility back as the user had it.
+     */
+    toggleCompare() {
+      if (this.comparing) { this.exitCompare(); return; }
+      if (!this.canCompare) return;
+
+      // Default to load order, oldest on the left: for two dates of the same
+      // ground that is nearly always the earlier one, and it is predictable
+      // when it is not.
+      const rasters = this.rasters;
+      const known = (id) => id && rasters.some((r) => r.id === id);
+      const leftId = known(store.compare.leftId) ? store.compare.leftId : rasters[0].id;
+      const rightId = known(store.compare.rightId) && store.compare.rightId !== leftId
+        ? store.compare.rightId
+        : (rasters.filter((r) => r.id !== leftId).slice(-1)[0] || {}).id;
+      if (!rightId) return;
+
+      this.visibilityBefore = {};
+      for (const r of rasters) this.visibilityBefore[r.id] = r.visible;
+      store.setCompare({ active: true, leftId, rightId });
+      this.syncCompareVisibility();
+      this.selectedLayerId = leftId;
+    },
+
+    exitCompare() {
+      store.setCompare({ active: false });
+      for (const [id, visible] of Object.entries(this.visibilityBefore)) {
+        store.setVisibility(id, visible);
+      }
+      this.visibilityBefore = {};
+    },
+
+    /** Put a layer on one side; choosing the other side's layer swaps them. */
+    setSide(side, layerId) {
+      const { leftId, rightId } = store.compare;
+      if (side === 'left') {
+        store.setCompare(layerId === rightId ? { leftId: layerId, rightId: leftId } : { leftId: layerId });
+      } else {
+        store.setCompare(layerId === leftId ? { rightId: layerId, leftId: rightId } : { rightId: layerId });
+      }
+      this.syncCompareVisibility();
+      this.selectedLayerId = layerId;
+    },
+
+    swapSides() {
+      store.setCompare({ leftId: store.compare.rightId, rightId: store.compare.leftId });
+    },
+
+    syncCompareVisibility() {
+      if (!this.comparing) return;
+      const { leftId, rightId } = store.compare;
+      for (const r of this.rasters) {
+        if (!(r.id in this.visibilityBefore)) this.visibilityBefore[r.id] = r.visible;
+        store.setVisibility(r.id, r.id === leftId || r.id === rightId);
+      }
+    },
+
+    setSplit(percent) {
+      store.setCompare({ split: Number(percent) / 100 });
+    },
+
+    /**
+     * Two rasters can be compared whether or not they cover the same ground,
+     * but a swipe between non-overlapping extents says nothing, so say so.
+     */
+    get compareOverlaps() {
+      if (!this.comparing) return true;
+      const a = (store.getLayer(store.compare.leftId) || {}).metadata;
+      const b = (store.getLayer(store.compare.rightId) || {}).metadata;
+      if (!a || !b || !a.bbox || !b.bbox) return true;
+      return a.bbox[0] <= b.bbox[2] && b.bbox[0] <= a.bbox[2]
+        && a.bbox[1] <= b.bbox[3] && b.bbox[1] <= a.bbox[3];
     },
 
     setMode(mode) {
@@ -513,9 +618,90 @@ export function template() {
     <template x-for="r in rasters" :key="r.id">
       <button type="button" @click="selectRaster(r.id)"
               :class="r.id === selectedLayerId ? 'border-accent-500/60 bg-accent-500/10 text-accent-200' : 'border-ink-500 text-slate-400 hover:text-slate-200'"
-              class="max-w-[10rem] truncate border px-1.5 py-0.5 font-mono text-[10px]" x-text="r.name"></button>
+              class="flex max-w-[11rem] items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px]">
+        <span x-show="sideOf(r.id)" class="shrink-0 bg-slate-200 px-1 text-[9px] font-semibold text-ink-900"
+              x-text="sideOf(r.id)"></span>
+        <span class="truncate" x-text="r.name"></span>
+      </button>
     </template>
   </div>
+
+  <!-- ══ compare ══════════════════════════════════ -->
+  <template x-if="rasters.length">
+    <div>
+      <button type="button" @click="open.compare = !open.compare"
+              class="flex w-full items-center gap-2 border-t border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">compare</span>
+        <span class="h-px flex-1 bg-ink-600"></span>
+        <span x-show="comparing" class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80"
+              x-text="'swipe ' + splitPercent + '%'"></span>
+        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.compare ? '–' : '+'"></span>
+      </button>
+
+      <div x-show="open.compare" x-transition.opacity class="border-t border-ink-700/60 px-4 py-3">
+        <button type="button" @click="toggleCompare()" :disabled="!canCompare && !comparing"
+                :class="comparing ? 'border-accent-500/60 bg-accent-500/10 text-accent-200'
+                  : (canCompare ? 'border-ink-500 text-slate-300 hover:border-ink-400 hover:text-slate-100'
+                                : 'border-ink-700 text-slate-700 cursor-not-allowed')"
+                class="w-full border px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                x-text="comparing ? 'exit comparison' : 'swipe compare'"></button>
+
+        <p x-show="!canCompare && !comparing" class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+          Load a second raster to compare two dates of the same ground.
+        </p>
+
+        <template x-if="comparing">
+          <div class="mt-3">
+            <div class="space-y-1">
+              <template x-for="side in [{key:'left', badge:'A', label:'left of divider', id: compare.leftId},
+                                        {key:'right', badge:'B', label:'right of divider', id: compare.rightId}]"
+                        :key="side.key">
+                <div class="flex items-center gap-2">
+                  <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[9px] font-semibold text-ink-900"
+                        x-text="side.badge"></span>
+                  <select @change="setSide(side.key, $event.target.value)"
+                          class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                    <template x-for="r in rasters" :key="r.id">
+                      <option :value="r.id" :selected="r.id === side.id" x-text="r.name"></option>
+                    </template>
+                  </select>
+                </div>
+              </template>
+            </div>
+
+            <div class="mt-2 flex items-center gap-2">
+              <button type="button" @click="swapSides()"
+                      class="border border-ink-500 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 hover:text-slate-200">
+                swap sides
+              </button>
+              <button type="button" @click="setSplit(50)"
+                      class="border border-ink-500 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 hover:text-slate-200">
+                centre
+              </button>
+            </div>
+
+            <label class="mt-2.5 flex items-center gap-2">
+              <span class="w-10 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">swipe</span>
+              <input type="range" min="0" max="100" step="0.5" :value="splitPercent"
+                     @input="setSplit($event.target.value)"
+                     class="h-1 min-w-0 flex-1 cursor-pointer accent-[#0ea5e9]" />
+              <span class="w-10 shrink-0 text-right font-mono text-[10px] tabular-nums text-slate-300"
+                    x-text="splitPercent + '%'"></span>
+            </label>
+
+            <p x-show="!compareOverlaps" class="mt-2 border border-amber-500/40 bg-amber-500/5 px-2 py-1 font-mono text-[9px] leading-relaxed text-amber-300">
+              These two cover different ground — the swipe will show one, then the other, not the same place twice.
+            </p>
+
+            <p class="mt-2 font-mono text-[9px] leading-relaxed text-slate-600">
+              Each side keeps its own bands, index and stretch. Pick a side above, then set it below —
+              NDVI against true colour is a fair comparison if that is what you meant.
+            </p>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
 
   <template x-if="layer">
     <div>

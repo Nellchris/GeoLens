@@ -24,7 +24,7 @@ import * as ingest from './core/ingest.js';
 import * as spectralIndices from './core/spectral-indices.js';
 import { runDiagnostics } from './ui/panel-integrity.js';
 
-export const VERSION = '0.5.0-phase5';
+export const VERSION = '0.6.0-phase6';
 
 const PANEL_MODULES = [dataExplorerPanel, integrityPanel, eoExplorerPanel, spatialAnalysisPanel];
 

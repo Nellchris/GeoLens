@@ -4,9 +4,9 @@ A client-side geospatial workbench. Everything — parsing, geometry, rendering 
 runs in the browser; there is no backend and no build step, so the `src/` folder
 can be served as-is from GitHub Pages.
 
-**Status: Phase 5 complete** — the vector workflow is finished (load, inspect,
-validate, style, export), rasters load, render and stretch, and band maths
-(NDVI, NDWI, NDBI) runs over them.
+**Status: Phase 6 complete** — the vector workflow is finished (load, inspect,
+validate, style, export), rasters load, render and stretch, band maths (NDVI,
+NDWI, NDBI) runs over them, and two dates can be swiped against each other.
 
 ## Run it
 
@@ -169,6 +169,44 @@ Indices need at least four bands (five for NDBI), so index mode is disabled
 for single-band files and each index that the file cannot support is shown
 greyed out with the band count it needs, rather than hidden.
 
+## What Phase 6 adds
+
+A swipe comparison of two rasters: one map, both layers on it, each clipped
+to its side of a divider.
+
+- **The clip is a scissor rectangle in screen space.** A custom layer drawn
+  immediately before each raster sets `gl.scissor`, and one immediately after
+  clears it, so MapLibre draws that raster only on its side. The rectangle is
+  read fresh every frame, which is what keeps the divider still while the map
+  moves underneath it.
+- **Nothing is synchronised, because nothing is apart.** Both rasters are
+  image sources on the one map, so pan and zoom move them together by
+  construction — there is no second map to keep in step, and no frame where
+  the two can disagree. Dragging the divider changes one number; no pixels are
+  touched on the CPU and no image is re-encoded.
+- **Each side keeps its own render settings.** They are the layers' own, held
+  in the registry since Phase 4, so NDVI on the left against true colour on
+  the right is a comparison the app will make if that is what you ask for.
+  Comparing two dates fairly usually means the same mode and the same display
+  range on both sides, which is the user's call, not the app's.
+- **The divider is a DOM overlay**, not map content: a 2 px white line with a
+  dark hairline either side so it reads against bright and dark imagery alike,
+  a small round grip, and the position in per cent beside it. Drag updates are
+  coalesced to one per animation frame; arrow keys move it by 1%, shift-arrows
+  by 10%, double-click re-centres.
+- **Entering compare shows the two chosen rasters and hides any others**, and
+  leaving puts every raster's visibility back as it was. Removing a layer that
+  is being compared ends the comparison rather than leaving half a map
+  clipped.
+
+### Why not two maps
+
+The usual swipe control runs two map instances and copies the transform from
+one to the other every frame. That is where the jitter in those controls comes
+from: the copy lands a frame late during a flick or a pinch. With one map the
+question does not arise, and the cost is that clipping has to be done inside
+the renderer rather than with CSS on a second canvas.
+
 ## Architecture
 
 ```
@@ -184,14 +222,15 @@ src/
     ingest.js             routes an uploaded file to the right loader
     crs-utils.js          detectCRS, checkAxisSwap, reproject, swapAxes, bbox
     spectral-indices.js   NDVI / NDWI / NDBI over typed arrays, with statistics
-    spatial-ops.js        placeholder — Phase 6
+    spatial-ops.js        placeholder — Phase 7
   map/
-    map-manager.js        the only module that talks to MapLibre
+    map-manager.js        the only module that talks to MapLibre — and the
+                          only one that knows the divider exists
   ui/
     panel-data-explorer.js    functional
     panel-integrity.js        functional — runner + diagnostic readout
     panel-eo-explorer.js      functional — bands, composites, indices
-    panel-spatial-analysis.js placeholder — Phase 6
+    panel-spatial-analysis.js placeholder — Phase 7
 ```
 
 **The registry is the spine.** `$store.app.layers` is the single source of truth.
@@ -251,6 +290,7 @@ python fixtures/make-fixtures.py
 | `attributes-mixed.geojson` | ragged attributes, a mixed-type field, numeric values that sort differently as text |
 | `large-points-640.geojson` | 640 points, for the pagination path |
 | `eo-4band-256.tif` | 4-band 256×256 GeoTIFF over Rome, WGS 84, nodata border, saturated outliers; bands differentiated so NDVI and NDWI mean something |
+| `eo-4band-256-summer.tif` | the same extent three months on and dry, for the swipe comparison |
 | `eo-6band-192.tif` | the same scene with SWIR, for NDBI and the Agriculture preset |
 | `eo-singleband-256.tif` | single-band 256×256 GeoTIFF over west London |
 | `eo-webmercator-128.tif` | 3-band EPSG:3857 GeoTIFF, for the reprojected-placement path |
@@ -271,9 +311,12 @@ For the size cap, pass `--big <path>` to write a >25 MB GeoJSON.
 The synthetic scene is built for band maths: vegetation reads NDVI ≈ 0.68,
 bare soil ≈ 0.03, water ≈ −0.54, and water reads NDWI ≈ 0.66 against −0.53
 over vegetation. In the six-band file the built block reads NDBI ≈ 0.19 and
-vegetation ≈ −0.42.
+vegetation ≈ −0.42. The summer file is the same ground with the crops
+senesced and the river low: vegetation NDVI drops to ≈ 0.33 and water NDWI to
+≈ 0.48, while the built block is unchanged — a control that should look
+identical on both sides of the swipe.
 
 ## Next
 
-Phase 6 — Spatial Analysis. Not started; `spatial-ops.js` and
+Phase 7 — Spatial Analysis. Not started; `spatial-ops.js` and
 `panel-spatial-analysis.js` are where it lands.

@@ -108,6 +108,13 @@ export class MapManager {
     this.onDiagnosticSelect = null; // set by the Integrity panel
     this.onFeatureSelect = null;    // set by the Data Explorer
     this.emphasis = null;
+
+    // swipe comparison
+    /** layer id -> { side: 'left'|'right', split: 0..1 } */
+    this.clips = new Map();
+    this.compare = { active: false, leftId: null, rightId: null, split: 0.5 };
+    this.swipe = null;              // the divider overlay, while compare is on
+    this.onCompareSplit = null;     // set by the EO Explorer
   }
 
   /**
@@ -201,6 +208,7 @@ export class MapManager {
       else if (event === 'layer:visibility') this.setVisibility(layer.id, layer.visible);
       else if (event === 'layer:style') this.applyStyle(layer.id);
       else if (event === 'layer:render') this.updateRasterRender(layer.id, layer.render || {});
+      else if (event === 'compare:change') this.setCompare(layer);
       else if (event === 'layer:data') {
         this.refreshLayer(layer.id);
         if (this.highlight && this.highlight.layerId === layer.id) this.clearHighlight();
@@ -420,6 +428,12 @@ export class MapManager {
       coordinates,
       lastRender: renderKey(render),
     });
+
+    // A layer re-added under an active comparison — a basemap switch, say —
+    // takes its side back.
+    if (this.compare.active && (this.compare.leftId === layer.id || this.compare.rightId === layer.id)) {
+      this.setLayerClip(layer.id, this.compare.leftId === layer.id ? 'left' : 'right', this.compare.split);
+    }
   }
 
   /**
@@ -492,7 +506,279 @@ export class MapManager {
   }
 
   /** Remove a layer and its source by registry id. */
+  // ── Swipe comparison ────────────────────────────────────────────────
+
+  /**
+   * Clip a raster layer to one side of the map.
+   *
+   * The clip is a scissor rectangle in screen space, set by a custom layer
+   * that draws immediately before the raster and cleared by one immediately
+   * after. Screen space is the whole point: the rectangle is read fresh on
+   * every frame, so the divider stays put while the map moves underneath it.
+   * Nothing is re-encoded, no pixels are touched on the CPU, and because both
+   * rasters sit on the one map there is no pan or zoom to synchronise.
+   *
+   * @param {string} layerId registry id of a raster layer
+   * @param {'left'|'right'|'none'} side
+   * @param {number} [splitPosition] 0..1 across the map's width
+   * @returns {boolean} whether the layer was there to clip
+   */
+  setLayerClip(layerId, side, splitPosition = 0.5) {
+    if (!layerId) return false;
+
+    if (side === 'none') {
+      this.clips.delete(layerId);
+      this._removeClipLayers(layerId);
+      if (this.map) this.map.triggerRepaint();
+      return true;
+    }
+
+    const entry = this.rendered.get(layerId);
+    if (!entry || entry.kind !== 'raster') return false;
+
+    this.clips.set(layerId, { side, split: clamp01(splitPosition) });
+    this._ensureClipLayers(layerId, entry.maplibreLayerIds[0]);
+    if (this.map) this.map.triggerRepaint();
+    return true;
+  }
+
+  /** Turn the comparison on or off, or move it. */
+  setCompare(compare = {}) {
+    const previous = this.compare;
+    const next = { ...previous, ...compare };
+    next.split = clamp01(next.split);
+    this.compare = next;
+    if (!this.map) return;
+
+    if (!next.active) {
+      this._clearClips();
+      this._destroySwipe();
+      return;
+    }
+
+    const sidesChanged = next.leftId !== previous.leftId || next.rightId !== previous.rightId;
+    if (sidesChanged) this._clearClips();     // a swap must not leave a stale side
+    this._applyClips();
+    this._ensureSwipe();
+    this._updateSwipe();
+  }
+
+  _applyClips() {
+    const { leftId, rightId, split } = this.compare;
+    this.setLayerClip(leftId, 'left', split);
+    this.setLayerClip(rightId, 'right', split);
+  }
+
+  _clearClips() {
+    for (const layerId of [...this.clips.keys()]) this.setLayerClip(layerId, 'none');
+  }
+
+  _clipIds(layerId) {
+    return { on: `${CLIP_PREFIX}${layerId}-on`, off: `${CLIP_PREFIX}${layerId}-off` };
+  }
+
+  _ensureClipLayers(layerId, targetLayerId) {
+    if (!this.map || !this.map.getLayer(targetLayerId)) return;
+    const { on, off } = this._clipIds(layerId);
+
+    // Already in place? Nothing to do. The scissor reads the split live, so
+    // moving the divider must not touch the layer list: this runs on every
+    // frame of a drag. The pair only goes stale when the raster layer itself
+    // goes, and both paths that do that remove the clips first — removeLayer
+    // explicitly, a style reload by wiping every layer, custom ones included.
+    if (this.map.getLayer(on)) return;
+
+    this.map.addLayer({
+      id: on,
+      type: 'custom',
+      renderingMode: '2d',
+      render: (gl) => this._applyScissor(gl, layerId),
+    }, targetLayerId);
+
+    const after = this._layerAfter(targetLayerId);
+    this.map.addLayer({
+      id: off,
+      type: 'custom',
+      renderingMode: '2d',
+      render: (gl) => gl.disable(gl.SCISSOR_TEST),
+    }, after || undefined);
+  }
+
+  _removeClipLayers(layerId) {
+    if (!this.map) return;
+    const { on, off } = this._clipIds(layerId);
+    for (const id of [on, off]) {
+      if (this.map.getLayer(id)) this.map.removeLayer(id);
+    }
+  }
+
+  _applyScissor(gl, layerId) {
+    const clip = this.clips.get(layerId);
+    if (!clip || !this.map) { gl.disable(gl.SCISSOR_TEST); return; }
+
+    // Canvas dimensions are already in device pixels, which is what the
+    // scissor rectangle is measured in.
+    const canvas = this.map.getCanvas();
+    const x = Math.round(canvas.width * clip.split);
+    gl.enable(gl.SCISSOR_TEST);
+    if (clip.side === 'left') gl.scissor(0, 0, x, canvas.height);
+    else gl.scissor(x, 0, Math.max(0, canvas.width - x), canvas.height);
+  }
+
+  /**
+   * The style layer drawn after this one, or null if it is the topmost.
+   *
+   * getStyle() cannot serialise a custom layer, so clip layers are missing
+   * from what it returns. That is harmless here: anything invisible between
+   * this layer and the next style layer is a clip of its own, and those
+   * belong after it anyway.
+   */
+  _layerAfter(maplibreLayerId) {
+    if (!this.map) return null;
+    const style = this.map.getStyle();
+    const ids = style && style.layers ? style.layers.map((l) => l.id) : [];
+    const i = ids.indexOf(maplibreLayerId);
+    return i >= 0 && i + 1 < ids.length ? ids[i + 1] : null;
+  }
+
+  /** The divider itself: a DOM overlay, so dragging it never redraws the map. */
+  _ensureSwipe() {
+    if (this.swipe || !this.map) return;
+
+    const root = document.createElement('div');
+    root.className = 'pointer-events-none absolute inset-0 z-10';
+    root.innerHTML = `
+      <div data-swipe-label="left"
+           class="absolute left-3 top-3 max-w-[38%] truncate border border-ink-600/70 bg-ink-900/85 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-200"></div>
+      <div data-swipe-label="right"
+           class="absolute right-14 top-3 max-w-[38%] truncate border border-ink-600/70 bg-ink-900/85 px-2 py-1 text-right font-mono text-[10px] uppercase tracking-[0.14em] text-slate-200"></div>
+      <div data-swipe-divider role="separator" tabindex="0" aria-orientation="vertical"
+           aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100"
+           class="pointer-events-auto absolute inset-y-0 -ml-3 w-6 cursor-ew-resize touch-none outline-none">
+        <div class="absolute inset-y-0 left-1/2 -ml-px w-0.5 bg-white/95 shadow-[0_0_0_1px_rgba(2,6,23,0.7)]"></div>
+        <div class="absolute left-1/2 top-1/2 -ml-2.5 -mt-2.5 h-5 w-5 rounded-full border border-slate-900/60 bg-white/95 shadow-[0_1px_5px_rgba(2,6,23,0.55)]">
+          <span class="absolute left-1/2 top-1/2 -ml-[3px] -mt-1 h-2 w-px bg-slate-500"></span>
+          <span class="absolute left-1/2 top-1/2 ml-[2px] -mt-1 h-2 w-px bg-slate-500"></span>
+        </div>
+        <div data-swipe-readout
+             class="absolute left-1/2 top-1/2 -mt-9 -translate-x-1/2 border border-slate-900/50 bg-ink-900/85 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-slate-100"></div>
+      </div>`;
+    this.map.getContainer().appendChild(root);
+
+    const divider = root.querySelector('[data-swipe-divider]');
+    const state = {
+      root,
+      divider,
+      labelLeft: root.querySelector('[data-swipe-label="left"]'),
+      labelRight: root.querySelector('[data-swipe-label="right"]'),
+      readout: root.querySelector('[data-swipe-readout]'),
+      dragging: false,
+      pointerX: 0,
+      frame: null,
+    };
+
+    const commit = () => {
+      state.frame = null;
+      const rect = this.map.getContainer().getBoundingClientRect();
+      if (!rect.width) return;
+      this._moveSplit((state.pointerX - rect.left) / rect.width);
+    };
+
+    const onPointerMove = (event) => {
+      if (!state.dragging) return;
+      event.preventDefault();
+      state.pointerX = event.clientX;
+      // One update per frame however fast the pointer reports.
+      if (state.frame === null) state.frame = requestAnimationFrame(commit);
+    };
+
+    const onPointerUp = (event) => {
+      if (!state.dragging) return;
+      state.dragging = false;
+      divider.classList.remove('cursor-grabbing');
+      if (divider.hasPointerCapture && divider.hasPointerCapture(event.pointerId)) {
+        divider.releasePointerCapture(event.pointerId);
+      }
+    };
+
+    const onPointerDown = (event) => {
+      state.dragging = true;
+      state.pointerX = event.clientX;
+      // Capture keeps the drag alive past the divider's six pixels; a browser
+      // that refuses it still drags, just not beyond the element.
+      try { divider.setPointerCapture(event.pointerId); } catch (err) { /* no capture */ }
+      divider.classList.add('cursor-grabbing');
+      // The map is listening on the same container: without this, dragging
+      // the divider would pan the map underneath it.
+      event.stopPropagation();
+      event.preventDefault();
+      if (state.frame === null) state.frame = requestAnimationFrame(commit);
+    };
+
+    const onKeyDown = (event) => {
+      const step = event.shiftKey ? 0.1 : 0.01;
+      if (event.key === 'ArrowLeft') this._moveSplit(this.compare.split - step);
+      else if (event.key === 'ArrowRight') this._moveSplit(this.compare.split + step);
+      else if (event.key === 'Home') this._moveSplit(0);
+      else if (event.key === 'End') this._moveSplit(1);
+      else return;
+      event.preventDefault();
+    };
+
+    divider.addEventListener('pointerdown', onPointerDown);
+    divider.addEventListener('pointermove', onPointerMove);
+    divider.addEventListener('pointerup', onPointerUp);
+    divider.addEventListener('pointercancel', onPointerUp);
+    divider.addEventListener('keydown', onKeyDown);
+    divider.addEventListener('dblclick', () => this._moveSplit(0.5));
+    state.teardown = () => {
+      divider.removeEventListener('pointerdown', onPointerDown);
+      divider.removeEventListener('pointermove', onPointerMove);
+      divider.removeEventListener('pointerup', onPointerUp);
+      divider.removeEventListener('pointercancel', onPointerUp);
+      divider.removeEventListener('keydown', onKeyDown);
+    };
+
+    this.swipe = state;
+  }
+
+  /** Move the divider: clips, overlay and the panel's readout in one frame. */
+  _moveSplit(value) {
+    const split = clamp01(value);
+    this.compare.split = split;
+    for (const clip of this.clips.values()) clip.split = split;
+    this._updateSwipe();
+    if (this.map) this.map.triggerRepaint();
+    if (this.onCompareSplit) this.onCompareSplit(split);
+  }
+
+  _updateSwipe() {
+    if (!this.swipe) return;
+    const { split, leftId, rightId } = this.compare;
+    const percent = split * 100;
+    this.swipe.divider.style.left = `${percent.toFixed(3)}%`;
+    this.swipe.divider.setAttribute('aria-valuenow', String(Math.round(percent)));
+    this.swipe.readout.textContent = `${Math.round(percent)}%`;
+    this.swipe.labelLeft.textContent = this._layerName(leftId);
+    this.swipe.labelRight.textContent = this._layerName(rightId);
+  }
+
+  _layerName(layerId) {
+    const entry = this.rendered.get(layerId);
+    return entry && entry.layer ? entry.layer.name : '—';
+  }
+
+  _destroySwipe() {
+    if (!this.swipe) return;
+    if (this.swipe.frame !== null) cancelAnimationFrame(this.swipe.frame);
+    if (this.swipe.teardown) this.swipe.teardown();
+    this.swipe.root.remove();
+    this.swipe = null;
+  }
+
   removeLayer(id) {
+    this._removeClipLayers(id);
+    this.clips.delete(id);
     this.whenReady(() => {
       const entry = this.rendered.get(id);
       if (!entry) return;
@@ -593,7 +879,11 @@ export class MapManager {
     this.map.setStyle(basemapStyle(key));
     this.map.once('styledata', () => {
       this.ready = true;
-      for (const layer of layers) this._addLayerNow(layer);
+      for (const layer of layers) {
+        if (layer.type === 'raster') this._addRasterNow(layer);
+        else this._addLayerNow(layer);
+      }
+      if (this.compare.active) this._applyClips();
       const pending = this.queue.splice(0);
       for (const fn of pending) {
         // Each task stands alone: a layer that fails to draw must not strand
@@ -963,6 +1253,7 @@ export class MapManager {
 
   /** Tear down (used by tests and future hot reloads). */
   destroy() {
+    this._destroySwipe();
     if (this.resizeObserver) this.resizeObserver.disconnect();
     if (this.map) this.map.remove();
     this.map = null;
@@ -1064,6 +1355,16 @@ function escapeHtml(value) {
 
 /** Single instance shared by the app. */
 export const mapManager = new MapManager();
+
+/** Custom clip layers are named from the registry id they belong to. */
+const CLIP_PREFIX = 'geolens-clip-';
+
+/** @returns {number} value clamped to 0..1 */
+function clamp01(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return n < 0 ? 0 : n > 1 ? 1 : n;
+}
 
 // ── Raster compositing ──────────────────────────────────────────────────────
 

@@ -79,6 +79,18 @@ export function createAppState() {
     /** Widened sidebar, for reading the attribute table. */
     panelWide: false,
 
+    /**
+     * Swipe comparison of two rasters. Both layers stay on the one map and
+     * keep their own render settings; only the clip tells them apart, so
+     * pan and zoom need no synchronising.
+     */
+    compare: {
+      active: false,
+      leftId: null,
+      rightId: null,
+      split: 0.5,              // 0 = divider hard left, 1 = hard right
+    },
+
     /** Upload lifecycle for the Data Explorer. */
     uploadStatus: {
       state: 'idle',           // 'idle' | 'loading' | 'success' | 'error'
@@ -141,12 +153,54 @@ export function createAppState() {
       rawData.delete(id);
       delete this.diagnostics[id];
       this.emit('layer:remove', layer);
+
+      // A comparison missing a side is not a comparison: drop to the layer
+      // that is left rather than showing a clipped half-map.
+      if (this.compare.leftId === id || this.compare.rightId === id) {
+        this.setCompare({
+          active: false,
+          leftId: this.compare.leftId === id ? null : this.compare.leftId,
+          rightId: this.compare.rightId === id ? null : this.compare.rightId,
+        });
+      }
       return true;
     },
 
     /** Look up a layer by id. */
     getLayer(id) {
       return this.layers.find((l) => l.id === id) || null;
+    },
+
+    /** Two rasters are the minimum a comparison can be made of. */
+    get canCompare() { return this.rasterLayers.length >= 2; },
+
+    /**
+     * Merge a patch into the comparison state. A split arrives on every
+     * animation frame of a drag, so it is clamped here and nowhere else.
+     */
+    setCompare(patch) {
+      const next = { ...this.compare, ...patch };
+      if (patch.split !== undefined) {
+        const value = Number(patch.split);
+        next.split = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : this.compare.split;
+      }
+      if (next.active && (!next.leftId || !next.rightId || next.leftId === next.rightId)) {
+        next.active = false;   // a comparison needs two distinct layers
+      }
+      this.compare = next;
+      this.emit('compare:change', this.compare);
+      return this.compare;
+    },
+
+    /** Set a layer's visibility outright. Returns the new value. */
+    setVisibility(id, visible) {
+      const layer = this.getLayer(id);
+      if (!layer) return null;
+      const next = !!visible;
+      if (layer.visible === next) return next;
+      layer.visible = next;
+      this.emit('layer:visibility', layer);
+      return next;
     },
 
     /** Flip a layer's visibility. Returns the new value, or null if unknown. */

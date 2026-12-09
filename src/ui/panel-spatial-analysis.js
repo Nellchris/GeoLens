@@ -14,6 +14,7 @@
 import { mapManager } from '../map/map-manager.js';
 import { resultStyle } from '../app-state.js';
 import * as ops from '../core/spatial-ops.js';
+import { panelEmpty } from './parts.js';
 
 const OPERATIONS = [
   {
@@ -460,8 +461,19 @@ export function template() {
   return `
 <div x-data="spatialAnalysisPanel" class="flex h-full flex-col overflow-y-auto">
 
+  <template x-if="!$store.app.layers.length">
+    <div>${panelEmpty({
+      icon: 'spatial',
+      title: 'Buffer, intersect & zonal stats',
+      needs: 'Load a layer to buffer it, intersect two of them, take centroids, measure distances, or summarise raster values inside polygons.',
+    })}</div>
+  </template>
+
+  <template x-if="$store.app.layers.length">
+   <div>
+
   <!-- ══ operation ═════════════════════════════════════════════ -->
-  <div class="border-b border-ink-600 bg-ink-900/40 px-4 py-1.5">
+  <div class="gl-section-head border-b border-ink-600 px-4 py-1.5">
     <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">operation</span>
   </div>
 
@@ -567,11 +579,11 @@ export function template() {
     <div x-show="op === 'distance'" class="space-y-2">
       <div class="grid grid-cols-2 gap-px bg-ink-600">
         <button type="button" @click="distanceMode = 'map'; stopPicking()"
-                :class="distanceMode === 'map' ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                :class="distanceMode === 'map' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
                 class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">two points</button>
         <button type="button" @click="distanceMode = 'layers'; stopPicking()"
                 :disabled="pointLayers.length < 2"
-                :class="distanceMode === 'layers' ? 'bg-ink-700 text-accent-300' : (pointLayers.length >= 2 ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
+                :class="distanceMode === 'layers' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (pointLayers.length >= 2 ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
                 class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">point layers</button>
       </div>
 
@@ -685,7 +697,7 @@ export function template() {
 
   <!-- ══ result ════════════════════════════════════════════════ -->
   <template x-if="outcome">
-    <section class="relative border-b border-ink-600 px-4 py-3.5">
+    <section class="gl-instrument-bleed relative border-b border-ink-600 px-4 py-3.5">
       <span class="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-ink-500"></span>
       <span class="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-ink-500"></span>
       <span class="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-ink-500"></span>
@@ -816,6 +828,8 @@ export function template() {
   <p class="border-t border-ink-600 px-4 py-2 font-mono text-[9px] leading-relaxed text-slate-600">
     Results are layers like any other: inspect them in the Data Explorer, check them in Integrity, export them.
   </p>
+   </div>
+  </template>
 </div>`;
 }
 

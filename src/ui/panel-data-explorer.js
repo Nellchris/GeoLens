@@ -23,6 +23,7 @@ import {
 } from '../core/vector-loader.js';
 import { RASTER_EXTENSIONS, MAX_RASTER_BYTES } from '../core/raster-loader.js';
 import { ingestFiles } from '../core/ingest.js';
+import { panelEmpty } from './parts.js';
 import { formatBbox } from '../core/crs-utils.js';
 import {
   profileAttributes,
@@ -62,7 +63,7 @@ export function dataExplorerComponent(store) {
     page: 1,
 
     // sections
-    open: { upload: true, summary: true, symbology: false, table: true, export: false },
+    open: { upload: false, summary: true, symbology: false, table: true, export: false },
 
     // export feedback
     lastExport: null,
@@ -78,7 +79,15 @@ export function dataExplorerComponent(store) {
     init() {
       if (!this.selectedLayerId && store.layers.length) {
         this.selectedLayerId = store.layers[store.layers.length - 1].id;
+        store.selectLayer(this.selectedLayerId, { silent: true });
       }
+
+      // The layer list lives in the shell now; it announces a choice and
+      // every panel that can use that layer takes it.
+      store.subscribe((event, payload) => {
+        if (event !== 'ui:select' || !payload || !payload.id) return;
+        if (payload.id !== this.selectedLayerId) this.selectLayer(payload.id);
+      });
 
       this.$watch('$store.app.layers.length', () => {
         const layers = store.layers;
@@ -253,6 +262,7 @@ export function dataExplorerComponent(store) {
     // ── layer list ──────────────────────────────────────────────────
     selectLayer(id) {
       this.selectedLayerId = id;
+      store.selectLayer(id, { silent: true });
       this.sort = { field: null, direction: 'asc' };
       this.page = 1;
       this.lastExport = null;
@@ -394,6 +404,7 @@ export function dataExplorerComponent(store) {
       if (!layer || !data) return;
       const name = exportFileName(layer.metadata.fileName || layer.name, 'geojson');
       downloadText(name, toGeoJsonText(data), 'application/geo+json');
+      store.notify(`Exported ${name}`, 'success');
       this.lastExport = {
         name,
         rows: this.features.length,
@@ -406,6 +417,7 @@ export function dataExplorerComponent(store) {
       if (!layer || !data) return;
       const name = exportFileName(layer.metadata.fileName || layer.name, 'csv');
       downloadText(name, toCsv(data, { fields: this.fields.map((f) => f.name) }), 'text/csv');
+      store.notify(`Exported ${name}`, 'success');
       this.lastExport = {
         name,
         rows: this.features.length,
@@ -424,15 +436,18 @@ export function template() {
   return `
 <div x-data="dataExplorerPanel" class="flex flex-col">
 
-  <!-- ══ upload ═══════════════════════════════════════════════ -->
-  <button type="button" @click="open.upload = !open.upload"
-          class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+  <!-- ══ upload ═══════════════════════════════════════════════
+       Hidden while the registry is empty: the landing owns the first file,
+       and offering the same drop zone twice helps nobody. -->
+  <button type="button" x-show="$store.app.layers.length" @click="open.upload = !open.upload"
+          :class="open.upload && 'is-open'"
+          class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
     <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">add vector data</span>
     <span class="h-px flex-1 bg-ink-600"></span>
     <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.upload ? '–' : '+'"></span>
   </button>
 
-  <section x-show="open.upload" class="px-4 py-3">
+  <section x-show="open.upload && $store.app.layers.length" class="px-4 py-3">
     <div
       @dragover="onDragOver($event)"
       @dragleave="onDragLeave()"
@@ -495,77 +510,14 @@ export function template() {
     </div>
   </section>
 
-  <!-- ══ layers ═══════════════════════════════════════════════ -->
-  <div class="flex w-full items-center gap-2 border-y border-ink-600 bg-ink-900/40 px-4 py-1.5">
-    <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">layers</span>
-    <span class="h-px flex-1 bg-ink-600"></span>
-    <button type="button" x-show="$store.app.layers.length > 1" @click="zoomToAll()"
-            class="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500 hover:text-accent-400">zoom all</button>
-    <span class="font-mono text-[9px] text-slate-600" x-text="$store.app.layers.length"></span>
-  </div>
-
-  <p x-show="!$store.app.layers.length" class="px-4 py-5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
-    no layers yet
-  </p>
-
-  <ul>
-    <template x-for="l in $store.app.layers" :key="l.id">
-      <li class="relative border-b border-ink-700/70">
-        <span class="absolute inset-y-0 left-0 w-[2px]" :class="l.id === selectedLayerId ? 'bg-accent-500' : 'bg-transparent'"></span>
-        <div class="flex items-center gap-1.5 py-1.5 pl-3 pr-2"
-             :class="l.id === selectedLayerId ? 'bg-ink-700/60' : ''">
-          <button type="button" @click="$store.app.toggleVisibility(l.id)"
-                  :title="l.visible ? 'Hide layer' : 'Show layer'" :aria-pressed="l.visible"
-                  class="shrink-0 p-1 text-slate-500 hover:text-white">
-            <svg x-show="l.visible" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" />
-            </svg>
-            <svg x-show="!l.visible" class="h-3.5 w-3.5 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <path d="M4 4l16 16" stroke-linecap="round" />
-              <path d="M9.9 5.8A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.3M6.6 7.8A17.4 17.4 0 0 0 2.5 12S6 18.5 12 18.5c.9 0 1.7-.1 2.5-.4" />
-            </svg>
-          </button>
-
-          <span class="h-2.5 w-2.5 shrink-0 ring-1 ring-black/40"
-                :style="l.type === 'raster'
-                  ? 'background:linear-gradient(135deg,#440154,#21918c,#fde725)'
-                  : 'background:' + (l.style.mode === 'categorical' ? 'linear-gradient(135deg,' + (l.style.categories[0]?.color || l.style.color) + ' 50%,' + (l.style.categories[1]?.color || l.style.color) + ' 50%)' : l.style.color)"></span>
-
-          <button type="button" @click="selectLayer(l.id)" class="min-w-0 flex-1 text-left">
-            <span class="block truncate text-[11px] font-medium"
-                  :class="l.id === selectedLayerId ? 'text-slate-50' : 'text-slate-300'" x-text="l.name"></span>
-            <span class="block truncate font-mono text-[9px] text-slate-600">
-              <template x-if="l.type === 'raster'">
-                <span>
-                  <span x-text="l.metadata.width + '×' + l.metadata.height"></span> ·
-                  <span x-text="l.metadata.bandCount + 'b'"></span> · raster
-                </span>
-              </template>
-              <template x-if="l.type !== 'raster'">
-                <span>
-                  <span x-text="num(l.metadata.featureCount)"></span> ·
-                  <span x-text="(l.metadata.geometryTypes || []).join('/') || 'none'"></span>
-                </span>
-              </template>
-            </span>
-          </button>
-
-          <button type="button" @click="zoomTo(l.id)" title="Zoom to layer"
-                  class="shrink-0 p-1 text-slate-500 hover:text-accent-400">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="11" cy="11" r="6" /><path d="m15.5 15.5 4 4" stroke-linecap="round" /><path d="M11 8.5v5M8.5 11h5" stroke-linecap="round" />
-            </svg>
-          </button>
-          <button type="button" @click="remove(l.id)" title="Remove layer"
-                  class="shrink-0 p-1 text-slate-600 hover:text-rose-300">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M5 7h14M10 7V5h4v2m-7 0 .7 12a1 1 0 0 0 1 .9h6.6a1 1 0 0 0 1-.9L17 7" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-        </div>
-      </li>
-    </template>
-  </ul>
+  <template x-if="!$store.app.vectorLayers.length">
+    <div>${panelEmpty({
+      icon: 'data',
+      title: 'Inspect attributes & style layers',
+      needs: 'Load a GeoJSON, zipped Shapefile or CSV to read its attribute table, set its symbology and export it again.',
+      hint: 'drop a file anywhere on the map',
+    })}</div>
+  </template>
 
   <!-- a raster has no attributes to explore; it belongs to the EO Explorer -->
   <template x-if="layer && layer.type === 'raster'">
@@ -591,13 +543,14 @@ export function template() {
 
       <!-- ══ summary ════════════════════════════════════════════ -->
       <button type="button" @click="open.summary = !open.summary"
-              class="flex w-full items-center gap-2 border-y border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+              :class="open.summary && 'is-open'"
+              class="gl-section-head flex w-full items-center gap-2 border-y border-ink-600 px-4 py-1.5">
         <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">layer summary</span>
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.summary ? '–' : '+'"></span>
       </button>
 
-      <section x-show="open.summary" class="relative border-b border-ink-600 px-4 py-3.5">
+      <section x-show="open.summary" class="gl-instrument-bleed relative border-b border-ink-600 px-4 py-3.5">
         <span class="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-ink-500"></span>
         <span class="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-ink-500"></span>
         <span class="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-ink-500"></span>
@@ -653,7 +606,8 @@ export function template() {
 
       <!-- ══ symbology ══════════════════════════════════════════ -->
       <button type="button" @click="open.symbology = !open.symbology"
-              class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+              :class="open.symbology && 'is-open'"
+              class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
         <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">symbology</span>
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600" x-text="style.mode"></span>
@@ -664,10 +618,10 @@ export function template() {
 
         <div class="grid grid-cols-2 gap-px bg-ink-600">
           <button type="button" @click="setMode('single')"
-                  :class="style.mode === 'single' ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                  :class="style.mode === 'single' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
                   class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">single</button>
           <button type="button" @click="setMode('categorical')" :disabled="!fields.length"
-                  :class="style.mode === 'categorical' ? 'bg-ink-700 text-accent-300' : (fields.length ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
+                  :class="style.mode === 'categorical' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (fields.length ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
                   class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">categorical</button>
         </div>
 
@@ -758,7 +712,7 @@ export function template() {
       </section>
 
       <!-- ══ attribute table ════════════════════════════════════ -->
-      <div class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5">
+      <div class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
         <button type="button" @click="open.table = !open.table" class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500 hover:text-slate-300">attributes</button>
         <span class="h-px flex-1 bg-ink-600"></span>
         <button type="button" x-show="sort.field" @click="sort = { field: null, direction: 'asc' }"
@@ -845,7 +799,8 @@ export function template() {
 
       <!-- ══ export ═════════════════════════════════════════════ -->
       <button type="button" @click="open.export = !open.export"
-              class="flex w-full items-center gap-2 border-y border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+              :class="open.export && 'is-open'"
+              class="gl-section-head flex w-full items-center gap-2 border-y border-ink-600 px-4 py-1.5">
         <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">export</span>
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.export ? '–' : '+'"></span>

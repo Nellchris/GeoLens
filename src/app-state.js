@@ -13,11 +13,34 @@
 
 import { BASEMAPS } from './map/map-manager.js';
 
+/**
+ * The four panels, in the order you would use them: load and look, check,
+ * render, analyse. `blurb` is what the tab says under its name — plain
+ * language, because the label alone tells a newcomer nothing. `icon` names a
+ * mark in ui/icons.js; main.js renders it in at boot, so the store stays free
+ * of markup. `needs` is what the panel has nothing to do without.
+ */
 export const PANELS = [
-  { id: 'data',      label: 'Data Explorer',    enabled: true  },
-  { id: 'integrity', label: 'Integrity',        enabled: true  },
-  { id: 'eo',        label: 'EO Explorer',      enabled: true },
-  { id: 'spatial',   label: 'Spatial Analysis', enabled: true },
+  {
+    id: 'data', label: 'Data Explorer', enabled: true, icon: 'data',
+    blurb: 'Inspect attributes & style layers',
+    needs: 'Load a GeoJSON, Shapefile or CSV to inspect its attributes.',
+  },
+  {
+    id: 'integrity', label: 'Integrity', enabled: true, icon: 'integrity',
+    blurb: 'Validate CRS & geometry',
+    needs: 'Load a vector layer to check its coordinate system and geometry.',
+  },
+  {
+    id: 'eo', label: 'EO Explorer', enabled: true, icon: 'eo',
+    blurb: 'Bands, indices & date comparison',
+    needs: 'Upload a GeoTIFF to explore bands and spectral indices.',
+  },
+  {
+    id: 'spatial', label: 'Spatial Analysis', enabled: true, icon: 'spatial',
+    blurb: 'Buffer, intersect & zonal stats',
+    needs: 'Load a layer to buffer, intersect, measure or summarise.',
+  },
 ];
 
 /** Qualitative palette — colour-blind-safe ordering, cycled per layer. */
@@ -96,6 +119,12 @@ export function createAppState() {
 
     /** Widened sidebar, for reading the attribute table. */
     panelWide: false,
+    /** Sidebar width in pixels; the drag handle writes here. */
+    sidebarWidth: 372,
+    /** The layer the shared list has selected, for panels that take one. */
+    selectedLayerId: null,
+    /** Brief confirmations, bottom-left. */
+    toasts: [],
     /** Which basemap is under the data. Mirrors map-manager's BASEMAPS keys. */
     basemap: 'dark',
     /** The catalogue the map offers, for the switcher on the map itself. */
@@ -176,6 +205,10 @@ export function createAppState() {
       const [layer] = this.layers.splice(i, 1);
       rawData.delete(id);
       delete this.diagnostics[id];
+      if (this.selectedLayerId === id) {
+        const next = this.layers[this.layers.length - 1];
+        this.selectedLayerId = next ? next.id : null;
+      }
       this.emit('layer:remove', layer);
 
       // A comparison missing a side is not a comparison: drop to the layer
@@ -336,6 +369,47 @@ export function createAppState() {
 
     setPanelWide(wide) {
       this.panelWide = !!wide;
+      this.sidebarWidth = wide ? 744 : 372;
+    },
+
+    /**
+     * Drag-to-resize. Past a certain width the attribute table can show more
+     * columns, so the wide flag follows the handle rather than a separate
+     * toggle — one width, one source of truth.
+     */
+    setSidebarWidth(px) {
+      const width = Math.round(Math.min(960, Math.max(300, px)));
+      this.sidebarWidth = width;
+      this.panelWide = width >= 620;
+    },
+
+    /**
+     * Pick a layer. The shared list calls this; panels adopt it if the layer
+     * suits them. `silent` is for a panel reporting a choice it made itself,
+     * which must not bounce back round the subscribers.
+     */
+    selectLayer(id, { silent = false } = {}) {
+      if (id === this.selectedLayerId) return;
+      this.selectedLayerId = id;
+      if (!silent) this.emit('ui:select', { id });
+    },
+
+    /**
+     * Say that something happened: an export written, a layer removed. Brief,
+     * corner of the screen, gone by itself. Four at a time at most, because a
+     * stack of confirmations is just noise.
+     */
+    notify(message, kind = 'info', ttl = 3400) {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      this.toasts.push({ id, message, kind });
+      if (this.toasts.length > 4) this.toasts.splice(0, this.toasts.length - 4);
+      setTimeout(() => this.dismissToast(id), ttl);
+      return id;
+    },
+
+    dismissToast(id) {
+      const at = this.toasts.findIndex((t) => t.id === id);
+      if (at !== -1) this.toasts.splice(at, 1);
     },
 
     /** Swap the basemap. The map manager listens for this like any other event. */

@@ -7,7 +7,7 @@ against it — with no server, no build step and no upload. Every file you open
 is parsed, rendered and analysed on your own machine; nothing is sent
 anywhere.
 
-![The Data Explorer: layer registry, attribute table and symbology beside the map](docs/screenshots/data-explorer.jpg)
+![GeoLens on opening: the wordmark, a one-line description and a drop zone, with the four panels listed beneath](docs/screenshots/landing.jpg)
 
 **Live:** `https://<your-github-username>.github.io/GeoLens/` — see
 [Deploying](#deploying). Everything works from the static files as they are;
@@ -27,6 +27,8 @@ dense, quiet, and specific.
 ## What it does
 
 ### Data Explorer — load, inspect, style, export
+
+![The Data Explorer: layer list, summary instrument and attribute table beside the map](docs/screenshots/data-explorer.jpg)
 
 Drag in GeoJSON, a zipped Shapefile, delimited text with lat/lon columns, or a
 GeoTIFF. Each layer joins a registry shared by every panel; nothing is ever
@@ -131,6 +133,26 @@ the variance does not lose its digits to a difference of large numbers.
   leave in an export.
 - A computed index can be the source, so zonal NDVI per field is one run.
 
+## The interface
+
+The layer list sits in the shell rather than in a panel, so whatever you are
+doing — validating, rendering, analysing — the layers are in front of you, with
+their colour, their type, a thumbnail of what a raster currently looks like,
+and the verdict Integrity reached on them. Hiding, zooming to and removing a
+layer are one click from anywhere.
+
+Each panel says what it is for on its tab, and when it has nothing of its own
+to work on it says what it needs rather than showing a dead frame: the EO
+Explorer asks for a GeoTIFF, Integrity for a vector layer. Secondary controls —
+per-band statistics, stretch sliders, export options — start collapsed, so the
+first thing in each panel is the thing you came for.
+
+Nothing happens silently. A parse shows a sweep and then a success block naming
+the layer and its feature count; an operation shows what it is computing and
+how long it took; an export and a removal each leave a brief confirmation; a
+new layer fades up on the map rather than snapping on, so you can see where it
+landed.
+
 ## Correctness
 
 Two places in this build would be easy to get subtly wrong and impossible to
@@ -194,6 +216,10 @@ src/
     map-manager.js        the only module that talks to MapLibre — and the
                           only one that knows the divider exists
   ui/
+    icons.js                  the drawn marks, and the wordmark
+    parts.js                  markup the panels share (empty states)
+    landing.js                the front door: wordmark, drop zone, scope
+    layer-list.js             the layer list, once, for all four panels
     panel-data-explorer.js    load, table, symbology, export
     panel-integrity.js        runner + diagnostic readout
     panel-eo-explorer.js      bands, composites, indices, comparison
@@ -235,6 +261,10 @@ array, and `layer.data` only for identity. Panels own their markup —
 
 ## Design
 
+The wordmark sets the name in two weights with a lens in place of the "o" —
+the only place the accent appears in the mark. It is used in the sidebar
+header and on the landing, at the same definition, sized in `em`.
+
 The visual language is a dark instrument panel: a cool graphite ground that
 stays out of the way of map colour, one teal accent that means *live, selected,
 yours to change*, and a warm gold that means *look at this* without shouting.
@@ -252,6 +282,13 @@ red beside a muted palette reads as a bug in the page.
 Teal is deliberately absent from the eight colours handed to layers: the
 interface owns that hue, and a layer drawn in it would blur what the accent
 means.
+
+Marks are drawn for this app rather than taken from an icon library, on one
+grid and one stroke weight: spectral bands for the EO Explorer, two areas
+meeting for Spatial Analysis, a shield for Integrity. Type is ranked so that
+values come first — a reading is larger and brighter than the label that frames
+it — and section headers carry their weight in a background step and an edge
+mark that lights only while the section is open.
 
 Controls are restyled rather than left to the browser — hairline slider tracks
 with a machined thumb, chevrons drawn in CSS, focus rings in the accent, no

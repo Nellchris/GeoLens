@@ -18,11 +18,11 @@
 
 :root {
   /* ── surfaces, deepest to raised ───────────────────────────────── */
-  --gl-ink-950: 5 8 12;        /* behind everything */
-  --gl-ink-900: 8 13 19;       /* map ground, deepest wells */
-  --gl-ink-800: 13 20 28;      /* sidebar */
-  --gl-ink-700: 20 29 39;      /* raised rows, active tab */
-  --gl-ink-600: 30 42 55;      /* hairlines */
+  --gl-ink-950: 4 7 12;        /* behind everything */
+  --gl-ink-900: 7 12 19;       /* map ground, deepest wells */
+  --gl-ink-800: 12 19 28;      /* sidebar */
+  --gl-ink-700: 19 29 41;      /* raised rows, active tab */
+  --gl-ink-600: 29 42 57;      /* hairlines */
   --gl-ink-500: 45 60 77;      /* stronger borders, control edges */
   --gl-ink-400: 62 82 103;     /* faint marks */
 
@@ -38,11 +38,14 @@
   --gl-text-800: 40 51 63;
   --gl-text-900: 26 34 44;
 
-  /* ── accent: live, selected, editable ──────────────────────────── */
-  --gl-accent-300: 111 227 210;
-  --gl-accent-400: 60 207 187;
-  --gl-accent-500: 23 184 166;
-  --gl-accent-600: 14 147 133;
+  /* ── accent: live, selected, editable ──────────────────────────────
+     Bright enough to carry an active state on its own against the ground,
+     which is why it has to be spent carefully: an active tab, a primary
+     button, a selected row, a key value. Nothing else. */
+  --gl-accent-300: 134 245 228;
+  --gl-accent-400: 61 230 206;
+  --gl-accent-500: 26 207 185;
+  --gl-accent-600: 13 166 148;
 
   /* ── secondary accent: attention without alarm ─────────────────── */
   --gl-gold-300: 240 206 140;
@@ -65,7 +68,7 @@
   --gl-derived-500: 198 85 191;
 
   /* Hex aliases for the map renderer, which draws outside the DOM. */
-  --gl-hex-accent: #17b8a6;
+  --gl-hex-accent: #1acfb9;
   --gl-hex-gold: #e8b451;
   --gl-hex-derived: #dd6fd6;
   --gl-hex-ink-900: #080d13;
@@ -349,4 +352,250 @@ a {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+
+/* ──────────────────────────────────────────────────────────────────
+   The wordmark: the name with a lens in place of the "o".
+
+   Weight carries it — "Geo" heavier than "Lens" — so it reads as one word,
+   and the aperture is the only colour in the mark. Everything is in `em`, so
+   setting font-size on the element is the only thing a caller has to do.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  color: rgb(var(--gl-text-50));
+  white-space: nowrap;
+}
+
+.gl-wordmark-a { font-weight: 650; }
+.gl-wordmark-b { font-weight: 300; }
+
+.gl-wordmark-o {
+  width: 0.78em;
+  height: 0.78em;
+  align-self: center;
+  margin: 0 0.02em;
+  flex: none;
+  color: rgb(var(--gl-accent-400));
+  transform: translateY(0.015em);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   Surfaces with depth. A panel is not a flat rectangle of a lighter grey:
+   it is a plate, lit from above by a hairline and seated on a shadow.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-card {
+  position: relative;
+  border: 1px solid rgb(var(--gl-ink-600));
+  background:
+    linear-gradient(180deg, rgb(var(--gl-ink-700) / 0.55), rgb(var(--gl-ink-800) / 0.3));
+  box-shadow:
+    inset 0 1px 0 0 rgb(var(--gl-text-50) / 0.035),
+    0 1px 2px rgb(var(--gl-ink-950) / 0.5);
+}
+
+/* A plate that is the subject of the panel rather than one control among
+   several: the instrument blocks, the result readouts. */
+.gl-instrument {
+  position: relative;
+  border: 1px solid rgb(var(--gl-ink-600));
+  background:
+    radial-gradient(120% 140% at 50% -20%, rgb(var(--gl-accent-500) / 0.045), transparent 60%),
+    linear-gradient(180deg, rgb(var(--gl-ink-700) / 0.65), rgb(var(--gl-ink-900) / 0.4));
+  box-shadow:
+    inset 0 1px 0 0 rgb(var(--gl-text-50) / 0.04),
+    0 2px 10px -6px rgb(var(--gl-ink-950));
+}
+
+/* The same plate, for a section that runs edge to edge in the sidebar and
+   keeps its own dividing rule. */
+.gl-instrument-bleed {
+  background:
+    radial-gradient(120% 150% at 50% -30%, rgb(var(--gl-accent-500) / 0.05), transparent 62%),
+    linear-gradient(180deg, rgb(var(--gl-ink-700) / 0.5), rgb(var(--gl-ink-900) / 0.25));
+  box-shadow: inset 0 1px 0 0 rgb(var(--gl-text-50) / 0.035);
+}
+
+/* Controls that belong to one job — choose bands, stretch them, read the
+   legend — bound by a rail rather than by three separate frames. */
+.gl-group {
+  border-left: 2px solid rgb(var(--gl-ink-600));
+  background: linear-gradient(90deg, rgb(var(--gl-ink-900) / 0.35), transparent 60%);
+}
+
+/* Section headers: weight from a background step and an edge mark, not from
+   colour. The accent is reserved for what is actually active. */
+.gl-section-head {
+  background: linear-gradient(90deg, rgb(var(--gl-ink-900) / 0.75), rgb(var(--gl-ink-900) / 0.25));
+  box-shadow: inset 2px 0 0 0 rgb(var(--gl-ink-500));
+  transition: box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.gl-section-head:hover {
+  box-shadow: inset 2px 0 0 0 rgb(var(--gl-ink-400));
+}
+
+/* ...and when its section is the one in use, the edge lights. */
+.gl-section-head.is-open {
+  box-shadow: inset 2px 0 0 0 rgb(var(--gl-accent-500) / 0.85);
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   Type scale. Values are the reason anyone is here, so they are the
+   brightest and the largest; labels frame them and recede.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9px;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: rgb(var(--gl-text-600));
+}
+
+.gl-value {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--gl-text-100));
+}
+
+.gl-value-lg {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: rgb(var(--gl-text-50));
+}
+
+.gl-caption {
+  font-size: 10px;
+  line-height: 1.55;
+  color: rgb(var(--gl-text-500));
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   The landing: what a first visitor sees before anything is loaded.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-landing {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background:
+    radial-gradient(90% 70% at 50% 42%, rgb(var(--gl-ink-900) / 0.82), rgb(var(--gl-ink-950) / 0.96));
+  backdrop-filter: blur(3px);
+  animation: gl-fade-in 260ms ease both;
+}
+
+@keyframes gl-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes gl-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.gl-landing-inner { animation: gl-rise 320ms 60ms cubic-bezier(0.2, 0, 0.2, 1) both; }
+
+/* The drop zone is the first thing to do, so it is the largest thing there. */
+.gl-dropzone {
+  position: relative;
+  border: 1px dashed rgb(var(--gl-ink-500));
+  background: linear-gradient(180deg, rgb(var(--gl-ink-800) / 0.5), rgb(var(--gl-ink-900) / 0.35));
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.gl-dropzone:hover {
+  border-color: rgb(var(--gl-ink-400));
+}
+
+.gl-dropzone.is-over {
+  border-color: rgb(var(--gl-accent-500));
+  border-style: solid;
+  background: linear-gradient(180deg, rgb(var(--gl-accent-500) / 0.1), rgb(var(--gl-ink-900) / 0.4));
+  box-shadow: 0 0 0 1px rgb(var(--gl-accent-500) / 0.5), 0 0 40px -12px rgb(var(--gl-accent-500) / 0.5);
+}
+
+/* Corner ticks, drawn rather than nested in markup. */
+.gl-ticks::before,
+.gl-ticks::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.gl-ticks::before {
+  top: -1px; left: -1px;
+  border-top: 1px solid rgb(var(--gl-accent-500) / 0.6);
+  border-left: 1px solid rgb(var(--gl-accent-500) / 0.6);
+}
+.gl-ticks::after {
+  bottom: -1px; right: -1px;
+  border-bottom: 1px solid rgb(var(--gl-accent-500) / 0.6);
+  border-right: 1px solid rgb(var(--gl-accent-500) / 0.6);
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   Confirmations. Small, brief, bottom-left, out of the way of the map.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-toast {
+  animation: gl-toast-in 180ms cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+
+@keyframes gl-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   The sidebar's resize handle: invisible until wanted.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-resize {
+  position: absolute;
+  top: 0; right: -3px; bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 30;
+  touch-action: none;
+}
+
+.gl-resize::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+
+.gl-resize:hover::after,
+.gl-resize.is-dragging::after {
+  background: rgb(var(--gl-accent-500) / 0.7);
 }

@@ -61,6 +61,14 @@ export const BASEMAPS = {
 
 export const DEFAULT_BASEMAP = 'dark';
 
+/** The opacity property of each layer type, for the fade-in on add. */
+const OPACITY_PROPS = {
+  fill: ['fill-opacity'],
+  line: ['line-opacity'],
+  circle: ['circle-opacity', 'circle-stroke-opacity'],
+  raster: ['raster-opacity'],
+};
+
 const SOURCE_PREFIX = 'geolens-src-';
 /** Milliseconds between raster re-renders while a control is being dragged. */
 const RASTER_RENDER_INTERVAL = 90;
@@ -342,6 +350,50 @@ export class MapManager {
 
     this.rendered.set(layer.id, { layer, maplibreLayerIds: added });
     for (const id of added) this._attachInspect(id, layer);
+    this._fadeIn(layer.id);
+  }
+
+  /**
+   * Bring a layer up rather than snapping it on. Three hundred milliseconds,
+   * which is long enough to see where a result landed on a busy map and short
+   * enough that nobody is waiting for it.
+   *
+   * The target is whatever the paint properties already say, read back after
+   * the layer is seated, so this never has an opinion about styling. Anything
+   * driven by an expression rather than a number is left alone.
+   */
+  _fadeIn(layerId, duration = 300) {
+    const entry = this.rendered.get(layerId);
+    if (!entry || !this.map || typeof requestAnimationFrame !== 'function') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ramps = [];
+    for (const id of entry.maplibreLayerIds || []) {
+      const seated = this.map.getLayer(id);
+      if (!seated) continue;
+      for (const name of OPACITY_PROPS[seated.type] || []) {
+        const target = this.map.getPaintProperty(id, name);
+        if (typeof target !== 'number') continue;
+        ramps.push({ id, name, target });
+        this.map.setPaintProperty(id, name, 0);
+      }
+    }
+    if (!ramps.length) return;
+
+    const started = performance.now();
+    const step = () => {
+      if (!this.map) return;
+      const t = Math.min(1, (performance.now() - started) / duration);
+      const eased = t * (2 - t);
+      for (const ramp of ramps) {
+        if (!this.map.getLayer(ramp.id)) continue;
+        try {
+          this.map.setPaintProperty(ramp.id, ramp.name, ramp.target * eased);
+        } catch (err) { /* the layer went away mid-ramp */ }
+      }
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   /** Click a feature to inspect its attributes. */
@@ -458,6 +510,7 @@ export class MapManager {
       coordinates,
       lastRender: renderKey(render),
     });
+    this._fadeIn(layer.id);
 
     // A layer re-added under an active comparison — a basemap switch, say —
     // takes its side back.

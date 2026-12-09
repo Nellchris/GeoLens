@@ -10,6 +10,10 @@
 import { registerAppState, PANELS } from './app-state.js';
 import { mapManager } from './map/map-manager.js';
 
+import layerList from './ui/layer-list.js';
+import landing from './ui/landing.js';
+import { icon, wordmark } from './ui/icons.js';
+
 import dataExplorerPanel from './ui/panel-data-explorer.js';
 import integrityPanel from './ui/panel-integrity.js';
 import eoExplorerPanel from './ui/panel-eo-explorer.js';
@@ -28,6 +32,31 @@ import { runDiagnostics } from './ui/panel-integrity.js';
 export const VERSION = '0.8.0';
 
 const PANEL_MODULES = [dataExplorerPanel, integrityPanel, eoExplorerPanel, spatialAnalysisPanel];
+
+/** Parts of the shell around the panels: always present, panel-independent. */
+const SHELL_MODULES = [layerList, landing];
+
+/**
+ * Marks the shell and the shared components draw. They live on the store so
+ * that index.html — which cannot import anything — can render them with
+ * x-html, and so there is one copy of each rather than one per panel.
+ */
+function iconSet() {
+  return {
+    wordmark: wordmark(),
+    eye: icon('eye'),
+    eyeOff: icon('eyeOff'),
+    target: icon('target'),
+    trash: icon('trash'),
+    alert: icon('alert'),
+    check: icon('check'),
+    upload: icon('upload'),
+    uploadLarge: icon('upload', 'h-7 w-7', 1.4),
+    download: icon('download'),
+    layers: icon('layers'),
+    chevron: icon('chevron'),
+  };
+}
 
 /** Warn loudly (console + banner) if a CDN dependency did not arrive. */
 function checkDependencies() {
@@ -59,12 +88,54 @@ function mountPanels() {
     }
     mount.innerHTML = panel.template();
   }
+  for (const part of SHELL_MODULES) {
+    const mount = document.querySelector(`[data-shell-mount="${part.id}"]`);
+    if (!mount) {
+      console.warn(`[GeoLens] no mount point for "${part.id}"`);
+      continue;
+    }
+    mount.innerHTML = part.template();
+  }
 }
 
 function boot(Alpine) {
   const store = registerAppState(Alpine);
 
+  // Markup the shell needs before Alpine walks the DOM.
+  store.icons = iconSet();
+  for (const panel of store.panels) panel.iconSvg = icon(panel.icon, 'h-3.5 w-3.5', 1.55);
+
   for (const panel of PANEL_MODULES) panel.register(Alpine, store);
+  for (const part of SHELL_MODULES) part.register(Alpine, store);
+
+  /**
+   * The sidebar's drag handle. Pointer capture keeps the drag alive when the
+   * cursor crosses the map, and a synthetic pointer that cannot be captured
+   * is not a reason to fail.
+   */
+  Alpine.data('sidebarResize', () => ({
+    dragging: false,
+    startX: 0,
+    startWidth: 0,
+    begin(event) {
+      this.dragging = true;
+      this.startX = event.clientX;
+      this.startWidth = store.sidebarWidth;
+      try { event.target.setPointerCapture(event.pointerId); } catch (err) { /* no capture */ }
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    },
+    move(event) {
+      if (!this.dragging) return;
+      store.setSidebarWidth(this.startWidth + (event.clientX - this.startX));
+    },
+    end() {
+      if (!this.dragging) return;
+      this.dragging = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    },
+  }));
   mountPanels();
 
   // The map renders off registry events, so bind before the map exists —

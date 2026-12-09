@@ -84,22 +84,14 @@
   <div class="flex h-full w-full" x-data x-cloak>
 
     <!-- ───────────────────────── Sidebar ───────────────────────── -->
-    <aside :class="$store.app.panelWide ? 'w-[46rem]' : 'w-[23rem]'"
-           class="relative z-10 flex h-full shrink-0 flex-col bg-ink-800 shadow-[1px_0_0_0_rgb(var(--gl-ink-600)),8px_0_24px_-12px_rgb(var(--gl-ink-950))] transition-[width] duration-200">
+    <aside :style="'width:' + $store.app.sidebarWidth + 'px'"
+           class="relative z-10 flex h-full shrink-0 flex-col bg-ink-800 shadow-[1px_0_0_0_rgb(var(--gl-ink-600)),8px_0_24px_-12px_rgb(var(--gl-ink-950))]">
 
       <!-- Brand -->
       <header class="relative flex items-center gap-3 border-b border-ink-600 px-4 py-3">
-        <div class="relative flex h-9 w-9 items-center justify-center bg-accent-500/10 ring-1 ring-accent-500/35">
-          <svg viewBox="0 0 24 24" class="h-[18px] w-[18px] text-accent-400" fill="none" stroke="currentColor" stroke-width="1.7">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="M15.8 15.8 21 21" stroke-linecap="round" />
-            <path d="M4.5 11h13M11 4.5c2.2 2.2 2.2 10.8 0 13M11 4.5c-2.2 2.2-2.2 10.8 0 13" />
-          </svg>
-          <span class="absolute -right-px -top-px h-1.5 w-1.5 bg-accent-400/70"></span>
-        </div>
         <div class="min-w-0 flex-1">
-          <h1 class="truncate text-[15px] font-semibold leading-none tracking-[-0.01em] text-slate-50">GeoLens</h1>
-          <p class="mt-1 truncate font-mono text-[9px] uppercase tracking-[0.2em] text-slate-500">
+          <div class="text-[16px]" x-html="$store.app.icons.wordmark"></div>
+          <p class="mt-1 truncate font-mono text-[9px] uppercase tracking-[0.2em] text-slate-600">
             geospatial workbench
           </p>
         </div>
@@ -113,25 +105,33 @@
              class="gl-working absolute inset-x-0 bottom-0 h-px bg-ink-600"></div>
       </header>
 
-      <!-- Panel tabs -->
+      <!-- Panel tabs: a mark, a name, and what it is for -->
       <nav class="grid grid-cols-2 gap-px border-b border-ink-600 bg-ink-600/50" aria-label="Panels">
         <template x-for="tab in $store.app.panels" :key="tab.id">
           <button
             type="button"
             @click="$store.app.setActivePanel(tab.id)"
             :aria-current="$store.app.activePanel === tab.id ? 'page' : false"
-            :title="tab.enabled ? tab.label : tab.label + ' — not in this build'"
             :class="$store.app.activePanel === tab.id
-              ? 'bg-ink-700 text-accent-300 shadow-[inset_0_2px_0_0_rgb(var(--gl-accent-500))]'
-              : tab.enabled
-                ? 'bg-ink-800 text-slate-400 hover:bg-ink-700/60 hover:text-slate-200'
-                : 'bg-ink-800 text-slate-700'"
-            class="px-3 py-2.5 text-left font-mono text-[10px] uppercase leading-tight tracking-[0.12em] transition-colors">
-            <span x-text="tab.label"></span>
-            <span x-show="!tab.enabled" class="ml-1 align-middle text-[9px] tracking-wider text-slate-700">soon</span>
+              ? 'bg-ink-700 shadow-[inset_0_2px_0_0_rgb(var(--gl-accent-500))]'
+              : 'bg-ink-800 hover:bg-ink-700/50'"
+            class="group px-3 py-2.5 text-left transition-colors">
+            <span class="flex items-center gap-1.5">
+              <span :class="$store.app.activePanel === tab.id ? 'text-accent-300' : 'text-slate-600 group-hover:text-slate-400'"
+                    class="shrink-0 transition-colors" x-html="tab.iconSvg"></span>
+              <span class="truncate font-mono text-[10px] uppercase tracking-[0.1em] transition-colors"
+                    :class="$store.app.activePanel === tab.id ? 'text-accent-300' : 'text-slate-400 group-hover:text-slate-200'"
+                    x-text="tab.label"></span>
+            </span>
+            <span class="mt-1 block truncate text-[10px] leading-tight transition-colors"
+                  :class="$store.app.activePanel === tab.id ? 'text-slate-400' : 'text-slate-600 group-hover:text-slate-500'"
+                  x-text="tab.blurb"></span>
           </button>
         </template>
       </nav>
+
+      <!-- The layer list: one list, present in every panel -->
+      <div data-shell-mount="layers"></div>
 
       <!-- Panel body -->
       <div class="min-h-0 flex-1 overflow-y-auto">
@@ -144,8 +144,7 @@
 
       <!-- Status bar -->
       <footer class="flex items-center gap-2 border-t border-ink-600 bg-ink-900/40 px-4 py-2 font-mono text-[10px] text-slate-500">
-        <span class="h-1.5 w-1.5 shrink-0"
-              :class="$store.app.layers.length ? 'bg-accent-500' : 'bg-ink-500'"></span>
+        <span class="h-1.5 w-1.5 shrink-0" :class="$store.app.layers.length ? 'bg-accent-500' : 'bg-ink-500'"></span>
         <span class="tabular-nums">
           <span x-text="$store.app.layers.length"></span>
           layer<span x-show="$store.app.layers.length !== 1">s</span>
@@ -153,6 +152,13 @@
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="tabular-nums text-slate-400" x-text="$store.app.totalFeatures().toLocaleString() + ' features'"></span>
       </footer>
+
+      <!-- Drag to resize -->
+      <div x-data="sidebarResize" class="gl-resize" :class="dragging && 'is-dragging'"
+           @pointerdown.prevent="begin($event)" @pointermove="move($event)"
+           @pointerup="end()" @pointercancel="end()"
+           @dblclick="$store.app.setPanelWide(!$store.app.panelWide)"
+           role="separator" aria-orientation="vertical" title="Drag to resize · double-click to toggle wide"></div>
     </aside>
 
     <!-- ───────────────────────── Map ───────────────────────── -->
@@ -162,37 +168,45 @@
       <!-- framed by light rather than by a border -->
       <div class="gl-map-frame" :class="$store.app.basemap === 'light' && 'is-light'"></div>
 
-      <!-- Basemap: four keys, always visible, no menu to open -->
-      <div class="absolute right-2.5 top-[94px] z-10 flex flex-col border border-ink-600 bg-ink-800/85 shadow-[0_2px_10px_rgb(var(--gl-ink-950)/0.5)] backdrop-blur">
+      <!-- Basemap: one chip, the rest on hover -->
+      <div x-data="{ open: false }" @mouseenter="open = true" @mouseleave="open = false"
+           class="absolute right-2.5 top-[94px] z-10 flex flex-col border border-ink-600 bg-ink-800/85 shadow-[0_2px_10px_rgb(var(--gl-ink-950)/0.5)] backdrop-blur">
         <template x-for="b in $store.app.basemapOptions" :key="b.id">
           <button type="button"
                   @click="$store.app.setBasemap(b.id)"
                   :title="'Basemap: ' + b.label"
+                  x-show="open || $store.app.basemap === b.id"
                   :class="$store.app.basemap === b.id
-                    ? 'bg-accent-500/12 text-accent-300'
+                    ? 'text-accent-300'
                     : 'text-slate-600 hover:bg-ink-700 hover:text-slate-300'"
                   class="px-2 py-1.5 font-mono text-[9px] leading-none tracking-[0.1em]"
                   x-text="b.short"></button>
         </template>
       </div>
 
-      <!-- Map overlay: empty state -->
-      <div x-show="$store.app.layers.length === 0"
-           class="pointer-events-none absolute left-1/2 top-7 z-10 -translate-x-1/2 border border-ink-600 bg-ink-800/90 px-4 py-2.5 shadow-[0_8px_30px_-12px_rgb(var(--gl-ink-950))] backdrop-blur">
-        <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">no layers</p>
-        <p class="mt-1 text-[11px] text-slate-400">
-          Drop a GeoJSON, zipped Shapefile, CSV or GeoTIFF into
-          <span class="text-slate-200">Data Explorer</span> to begin.
-        </p>
-      </div>
+      <!-- The landing: name, what this is, and the first thing to do -->
+      <div data-shell-mount="landing"></div>
 
-      <!-- Map overlay: parse in flight -->
-      <div x-show="$store.app.uploadStatus.state === 'loading'"
+      <!-- Map overlay: parse in flight, once there is already data -->
+      <div x-show="$store.app.uploadStatus.state === 'loading' && $store.app.layers.length"
            class="pointer-events-none absolute left-1/2 top-7 z-10 flex -translate-x-1/2 items-center gap-2 border border-accent-500/40 bg-ink-800/95 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-300 shadow-[0_8px_30px_-12px_rgb(var(--gl-ink-950))] backdrop-blur">
         <svg class="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round" />
         </svg>
         <span x-text="$store.app.uploadStatus.message || 'Parsing…'"></span>
+      </div>
+
+      <!-- Confirmations -->
+      <div class="pointer-events-none absolute bottom-10 left-4 z-30 flex flex-col gap-1.5">
+        <template x-for="t in $store.app.toasts" :key="t.id">
+          <div class="gl-toast gl-card pointer-events-auto flex items-center gap-2 px-3 py-2"
+               @click="$store.app.dismissToast(t.id)">
+            <span class="shrink-0"
+                  :class="t.kind === 'error' ? 'text-rose-300' : (t.kind === 'success' ? 'text-accent-300' : 'text-slate-500')"
+                  x-html="t.kind === 'error' ? $store.app.icons.alert : $store.app.icons.check"></span>
+            <span class="text-[11px] text-slate-200" x-text="t.message"></span>
+          </div>
+        </template>
       </div>
     </main>
   </div>

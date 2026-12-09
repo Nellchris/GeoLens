@@ -15,6 +15,7 @@ import { detectCRS, swapAxes, bboxFromGeoJson, formatBbox } from '../core/crs-ut
 import { validateGeometry, fixGeometry, describeFixes, ISSUE_TYPES } from '../core/geometry-validator.js';
 import { downloadText, toGeoJsonText, exportFileName } from '../core/attributes.js';
 import { mapManager } from '../map/map-manager.js';
+import { panelEmpty } from './parts.js';
 
 /** Run both analyses over one layer and store the report. */
 export function runDiagnostics(store, layer) {
@@ -83,6 +84,11 @@ export function integrityComponent(store) {
       if (!this.selectedLayerId && store.layers.length) {
         this.selectedLayerId = store.layers[store.layers.length - 1].id;
       }
+
+      store.subscribe((event, payload) => {
+        if (event !== 'ui:select' || !payload || !payload.id) return;
+        if (payload.id !== this.selectedLayerId) this.selectLayer(payload.id);
+      });
 
       // Follow the newest layer, and never point at one that has gone.
       this.$watch('$store.app.layers.length', () => {
@@ -207,6 +213,7 @@ export function integrityComponent(store) {
 
     // ── interaction ─────────────────────────────────────────────────
     selectLayer(id) {
+      store.selectLayer(id, { silent: true });
       this.selectedLayerId = id;
       this.resetSelection();
       this.lastFix = null;
@@ -311,6 +318,7 @@ export function integrityComponent(store) {
       const fileName = exportFileName(result.layer.metadata.fileName || result.layer.name, 'geojson')
         .replace('_export.', '_fixed.');
       downloadText(fileName, toGeoJsonText(result.geojson), 'application/geo+json');
+      store.notify(`Repaired and exported ${fileName}`, 'success');
 
       this.lastFix = {
         applied: result.applied,
@@ -377,34 +385,16 @@ export function template() {
 <div x-data="integrityPanel" class="flex flex-col">
 
   <!-- ── nothing loaded ─────────────────────────────────────── -->
-  <div x-show="!$store.app.layers.length" class="p-4">
-    <div class="border border-dashed border-ink-500 bg-ink-900/40 px-3 py-7 text-center">
-      <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-slate-500">no layer loaded</p>
-      <p class="mx-auto mt-2 max-w-[16rem] text-[11px] leading-relaxed text-slate-500">
-        Add vector data in the Data Explorer. Every layer is validated the moment it arrives.
-      </p>
-    </div>
-  </div>
+  <template x-if="!$store.app.vectorLayers.length">
+    <div>${panelEmpty({
+      icon: 'integrity',
+      title: 'Validate CRS & geometry',
+      needs: 'Load a vector layer to check its coordinate reference system, axis order and geometry. Every layer is validated the moment it arrives.',
+    })}</div>
+  </template>
 
-  <template x-if="$store.app.layers.length">
+  <template x-if="$store.app.vectorLayers.length">
     <div>
-
-      <!-- ── layer selector ───────────────────────────────────── -->
-      <div x-show="$store.app.layers.length > 1"
-           class="flex items-stretch gap-px border-b border-ink-600 bg-ink-600/60">
-        <template x-for="l in $store.app.layers" :key="l.id">
-          <button type="button" @click="selectLayer(l.id)"
-                  :class="l.id === selectedLayerId ? 'bg-ink-700' : 'bg-ink-800 hover:bg-ink-700/60'"
-                  class="min-w-0 flex-1 px-2 py-1.5 text-left">
-            <span class="flex items-center gap-1.5">
-              <span class="font-mono text-[10px]" :class="layerGlyphClass(l.id)" x-text="layerGlyph(l.id)"></span>
-              <span class="truncate font-mono text-[10px]"
-                    :class="l.id === selectedLayerId ? 'text-slate-100' : 'text-slate-500'"
-                    x-text="l.name"></span>
-            </span>
-          </button>
-        </template>
-      </div>
 
       <div x-show="!report" class="px-4 py-6 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
         awaiting diagnostics
@@ -414,7 +404,7 @@ export function template() {
         <div>
 
           <!-- ══ CRS instrument ══════════════════════════════════ -->
-          <section class="relative border-b border-ink-600 px-4 py-3.5">
+          <section class="gl-instrument-bleed relative border-b border-ink-600 px-4 py-3.5">
             <span class="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-ink-500"></span>
             <span class="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-ink-500"></span>
             <span class="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-ink-500"></span>

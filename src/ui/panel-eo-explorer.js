@@ -18,6 +18,7 @@ import {
   INDICES, INDEX_IDS, availableIndices, defaultRoleBands, calculateIndex, describeIndexValue,
 } from '../core/spectral-indices.js';
 import { formatBytes } from '../core/vector-loader.js';
+import { panelEmpty } from './parts.js';
 
 /** Channel slots for composite mode, in the order the eye expects them. */
 const CHANNELS = [
@@ -48,7 +49,10 @@ export function eoExplorerComponent(store) {
     busy: false,
     /** True while index arithmetic is running, so the panel can show it. */
     indexBusy: false,
-    open: { upload: true, info: true, compare: true, channels: true, stretch: true },
+    // What a first look should show: the upload, the comparison and the
+    // channel switch. Per-band statistics and the stretch sliders are for
+    // when you have decided what you are looking at.
+    open: { upload: false, info: false, compare: true, channels: true, stretch: false },
     /** What each raster's visibility was before compare mode took over. */
     visibilityBefore: {},
     channels: CHANNELS,
@@ -58,6 +62,16 @@ export function eoExplorerComponent(store) {
     extensionHint: RASTER_EXTENSIONS.join(' · '),
 
     init() {
+      // Only rasters mean anything here, so a vector chosen in the shared
+      // layer list is left alone rather than forced into this panel.
+      store.subscribe((event, payload) => {
+        if (event !== 'ui:select' || !payload || !payload.id) return;
+        const layer = store.getLayer(payload.id);
+        if (layer && layer.type === 'raster' && payload.id !== this.selectedLayerId) {
+          this.selectRaster(payload.id);
+        }
+      });
+
       // The divider reports every frame of a drag; the registry is the one
       // place the position lives, so the panel's readout and the map's clip
       // can never disagree.
@@ -265,7 +279,10 @@ export function eoExplorerComponent(store) {
     },
 
     // ── layer actions ──
-    selectRaster(id) { this.selectedLayerId = id; },
+    selectRaster(id) {
+      this.selectedLayerId = id;
+      store.selectLayer(id, { silent: true });
+    },
     zoomTo() { if (this.layer) mapManager.fitToLayer(this.layer.id, { padding: 40 }); },
     toggleVisibility() { if (this.layer) store.toggleVisibility(this.layer.id); },
     remove() { if (this.layer) store.removeLayer(this.layer.id); },
@@ -579,14 +596,15 @@ export function template() {
 <div x-data="eoExplorerPanel" class="flex flex-col">
 
   <!-- ══ upload ═══════════════════════════════════════════════ -->
-  <button type="button" @click="open.upload = !open.upload"
-          class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+  <button type="button" x-show="$store.app.layers.length" @click="open.upload = !open.upload"
+          :class="open.upload && 'is-open'"
+          class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
     <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">load raster</span>
     <span class="h-px flex-1 bg-ink-600"></span>
     <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.upload ? '–' : '+'"></span>
   </button>
 
-  <section x-show="open.upload" class="px-4 py-3">
+  <section x-show="open.upload && $store.app.layers.length" class="px-4 py-3">
     <div
       @dragover="onDragOver($event)" @dragleave="onDragLeave()" @drop="onDrop($event)"
       :class="dragging ? 'border-accent-500 bg-accent-500/10' : 'border-ink-500 hover:border-ink-500/80 hover:bg-ink-700/40'"
@@ -628,9 +646,14 @@ export function template() {
     </div>
   </section>
 
-  <p x-show="!rasters.length" class="border-t border-ink-600 px-4 py-5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
-    no raster loaded
-  </p>
+  <template x-if="!rasters.length">
+    <div>${panelEmpty({
+      icon: 'eo',
+      title: 'Bands, indices & date comparison',
+      needs: 'Upload a GeoTIFF to explore its bands, build composites, compute NDVI, NDWI or NDBI, and swipe one date against another.',
+      hint: '.tif · .tiff · .geotiff',
+    })}</div>
+  </template>
 
   <!-- ══ raster selector (only with more than one) ═════════════ -->
   <div x-show="rasters.length > 1" class="flex flex-wrap gap-1 border-t border-ink-600 px-4 py-2">
@@ -727,13 +750,14 @@ export function template() {
 
       <!-- ══ raster info ════════════════════════════════════════ -->
       <button type="button" @click="open.info = !open.info"
-              class="flex w-full items-center gap-2 border-y border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+              :class="open.info && 'is-open'"
+              class="gl-section-head flex w-full items-center gap-2 border-y border-ink-600 px-4 py-1.5">
         <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">raster</span>
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.info ? '–' : '+'"></span>
       </button>
 
-      <section x-show="open.info" class="relative border-b border-ink-600 px-4 py-3.5">
+      <section x-show="open.info" class="gl-instrument-bleed relative border-b border-ink-600 px-4 py-3.5">
         <span class="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-ink-500"></span>
         <span class="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-ink-500"></span>
         <span class="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-ink-500"></span>
@@ -831,7 +855,8 @@ export function template() {
 
       <!-- ══ channels ═══════════════════════════════════════════ -->
       <button type="button" @click="open.channels = !open.channels"
-              class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+              :class="open.channels && 'is-open'"
+              class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
         <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">channels</span>
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80"
@@ -844,14 +869,14 @@ export function template() {
       <section x-show="open.channels" class="border-b border-ink-600 px-4 py-3">
         <div class="grid grid-cols-3 gap-px bg-ink-600">
           <button type="button" @click="setMode('single')"
-                  :class="(!isRgb && !isIndex) ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                  :class="(!isRgb && !isIndex) ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
                   class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">single</button>
           <button type="button" @click="setMode('rgb')" :disabled="!canComposite"
-                  :class="isRgb ? 'bg-ink-700 text-accent-300' : (canComposite ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
+                  :class="isRgb ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (canComposite ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
                   class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">rgb</button>
           <button type="button" @click="setMode('index')" :disabled="!canIndex"
                   :title="canIndex ? 'Spectral index' : 'Needs at least 4 bands'"
-                  :class="isIndex ? 'bg-ink-700 text-accent-300' : (canIndex ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
+                  :class="isIndex ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (canIndex ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
                   class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">index</button>
         </div>
 
@@ -861,7 +886,7 @@ export function template() {
           <div class="mt-1 flex flex-wrap gap-px bg-ink-600">
             <template x-for="b in bands" :key="b.index">
               <button type="button" @click="setBand(b.index)"
-                      :class="(render.band ?? 0) === b.index ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                      :class="(render.band ?? 0) === b.index ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
                       class="relative min-w-[2.6rem] px-2 py-1.5 font-mono text-[10px]">
                 <span x-text="'B' + (b.index + 1)"></span>
                 <span class="absolute inset-x-0 bottom-0 h-[2px]"
@@ -874,7 +899,7 @@ export function template() {
           <div class="mt-1 flex gap-px bg-ink-600">
             <template x-for="r in ramps" :key="r">
               <button type="button" @click="setRamp(r)"
-                      :class="(render.ramp || 'gray') === r ? 'bg-ink-700 text-accent-300' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
+                      :class="(render.ramp || 'gray') === r ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
                       class="flex-1 px-1 py-1 font-mono text-[9px] uppercase tracking-[0.1em]">
                 <span x-text="r"></span>
                 <span class="mt-1 block h-1 w-full"
@@ -977,7 +1002,7 @@ export function template() {
 
       <!-- ══ index result ═══════════════════════════════════════ -->
       <template x-if="isIndex && indexDef && indexStats">
-        <section class="relative border-b border-ink-600 px-4 py-3.5">
+        <section class="gl-group gl-instrument-bleed relative border-b border-ink-600 px-4 py-3.5">
           <span class="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 border-l border-t border-ink-500"></span>
           <span class="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-ink-500"></span>
           <span class="pointer-events-none absolute bottom-1.5 left-1.5 h-2 w-2 border-b border-l border-ink-500"></span>
@@ -1035,14 +1060,15 @@ export function template() {
 
       <!-- ══ stretch ════════════════════════════════════════════ -->
       <button type="button" @click="open.stretch = !open.stretch"
-              class="flex w-full items-center gap-2 border-b border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
+              :class="open.stretch && 'is-open'"
+              class="gl-group gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
         <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">stretch</span>
         <span class="h-px flex-1 bg-ink-600"></span>
         <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80" x-text="stretchLabel"></span>
         <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.stretch ? '–' : '+'"></span>
       </button>
 
-      <section x-show="open.stretch" class="border-b border-ink-600 px-4 py-3">
+      <section x-show="open.stretch" class="gl-group border-b border-ink-600 px-4 py-3">
         <div class="flex gap-1.5">
           <button type="button" @click="autoStretch()"
                   class="flex-1 border border-accent-500/50 bg-accent-500/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20">

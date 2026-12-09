@@ -4,18 +4,20 @@ A client-side geospatial workbench. Everything — parsing, geometry, rendering 
 runs in the browser; there is no backend and no build step, so the `src/` folder
 can be served as-is from GitHub Pages.
 
-**Status: Phase 1 complete** (scaffold, vector upload, map render).
+**Status: Phase 2 complete** (scaffold, vector upload, map render, integrity checks).
 
 ## Run it
 
 Any static server pointed at the repository root:
 
 ```powershell
-python -m http.server 5173
+python tools/devserver.py 5173
 ```
 
 Then open <http://localhost:5173/src/index.html>. ES modules need HTTP —
-opening `index.html` from the filesystem will not work.
+opening `index.html` from the filesystem will not work. The bundled server is
+`http.server` plus `Cache-Control: no-store`, without which the browser serves
+stale copies of edited modules.
 
 ## What Phase 1 does
 
@@ -31,6 +33,34 @@ opening `index.html` from the filesystem will not work.
 - **Manage** layers in the sidebar: visibility toggle, zoom-to, remove, and an
   expandable metadata block (CRS, bbox, vertex count, fields, warnings).
 
+## What Phase 2 adds
+
+Every layer is validated the moment it lands in the registry — the panel does
+not have to be open — and the report is kept in `$store.app.diagnostics`.
+
+- **CRS readout**: detected EPSG code, where it came from (declared `crs`
+  member vs coordinate-range inference), a confidence score, the extent on both
+  axes, and the evidence sentence behind the verdict.
+- **Axis-swap analysis**: a latitude beyond ±90° proves reversed (lat, lon)
+  order, and the finding names the value that proves it. When every coordinate
+  fits inside ±90° on both axes the order is genuinely undecidable, and the
+  panel says so instead of guessing. **Swap & Preview** rewrites the layer in
+  place so the result can be judged on the map, then kept or reverted.
+- **Geometry validation**: self-intersections (Turf `kinks`, with duplicate
+  vertices removed first so zero-length segments do not masquerade as
+  crossings), unclosed rings, duplicate consecutive vertices, null and empty
+  geometry, too-few positions, ring winding against RFC 7946, and mixed
+  geometry families. Each finding carries the coordinates that produced it.
+- **Diagnostic overlay**: clicking a finding dims the ordinary cartography,
+  zooms to the feature and draws it with a hatch fill, a pulsing dashed halo
+  and markers on the offending vertices. The overlay draws from its own source
+  and redraws rings as lines — MapLibre discards some of the geometry this
+  panel exists to show (a symmetric bowtie has zero net area and never reaches
+  a tile). Clicking a feature on the map reports its findings back in the panel.
+- **Fix & Export**: closes unclosed rings and drops duplicate vertices on a
+  copy, re-validates it, and downloads the result. The registry's own GeoJSON
+  is never mutated.
+
 ## Architecture
 
 ```
@@ -40,8 +70,8 @@ src/
   app-state.js            Alpine store — the shared layer registry (the spine)
   core/
     vector-loader.js      File -> { geojson, metadata }, size cap, per-format errors
-    geometry-validator.js descriptive geometry scan (Phase 2 owns the real checks)
-    crs-utils.js          CRS detection, bbox, proj4 reprojection helpers
+    geometry-validator.js validateGeometry / fixGeometry + the issue catalogue
+    crs-utils.js          detectCRS, checkAxisSwap, reproject, swapAxes, bbox
     raster-loader.js      placeholder — Phase 3
     spectral-indices.js   placeholder — Phase 3
     spatial-ops.js        placeholder — Phase 4
@@ -49,7 +79,7 @@ src/
     map-manager.js        the only module that talks to MapLibre
   ui/
     panel-data-explorer.js    functional
-    panel-integrity.js        placeholder — Phase 2
+    panel-integrity.js        functional — runner + diagnostic readout
     panel-eo-explorer.js      placeholder — Phase 3
     panel-spatial-analysis.js placeholder — Phase 4
 ```
@@ -101,10 +131,13 @@ python fixtures/make-fixtures.py
 | `german-cities-shapefile.zip` | `.shp`/`.shx`/`.dbf`/`.prj` (written without GDAL) |
 | `malformed.geojson` | parse-failure path |
 | `not-geospatial.kml` | unsupported-format path |
+| `integrity-broken.geojson` | one defect per feature: bowtie, unclosed ring, duplicate vertices, null geometry, crossed line |
+| `integrity-swapped-axes.geojson` | Japanese cities written (lat, lon) — provable axis swap |
+| `integrity-bng-27700.geojson` | declared EPSG:27700 with eastings/northings |
 
 For the size cap, pass `--big <path>` to write a >25 MB GeoJSON.
 
 ## Next
 
-Phase 2 — Integrity Checks. Not started; `panel-integrity.js` and
-`geometry-validator.js` are where it lands.
+Phase 3 — EO Explorer. Not started; `raster-loader.js`, `spectral-indices.js`
+and `panel-eo-explorer.js` are where it lands.

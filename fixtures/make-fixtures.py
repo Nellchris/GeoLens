@@ -80,6 +80,92 @@ PRJ = ('GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",'
        'UNIT["Degree",0.0174532925199433]]')
 
 
+# ── 4. Phase 2 integrity fixtures ────────────────────────────────────────────
+# Each feature below is deliberately broken in exactly one way, so the panel's
+# findings can be checked one for one.
+BROKEN = {
+    "type": "FeatureCollection",
+    "features": [
+        {"type": "Feature",
+         "properties": {"name": "Clean square", "expect": "no findings"},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-0.160, 51.500], [-0.140, 51.500], [-0.140, 51.520],
+             [-0.160, 51.520], [-0.160, 51.500]]]}},
+
+        {"type": "Feature",
+         "properties": {"name": "Bowtie", "expect": "self-intersection"},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-0.200, 51.500], [-0.180, 51.520], [-0.180, 51.500],
+             [-0.200, 51.520], [-0.200, 51.500]]]}},
+
+        {"type": "Feature",
+         "properties": {"name": "Unclosed ring", "expect": "unclosed ring"},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-0.120, 51.500], [-0.100, 51.500], [-0.100, 51.520],
+             [-0.120, 51.520]]]}},
+
+        {"type": "Feature",
+         "properties": {"name": "Duplicate vertices", "expect": "2 duplicate vertices"},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-0.080, 51.500], [-0.080, 51.500], [-0.060, 51.500],
+             [-0.060, 51.520], [-0.060, 51.520], [-0.080, 51.520],
+             [-0.080, 51.500]]]}},
+
+        {"type": "Feature",
+         "properties": {"name": "No geometry", "expect": "null geometry"},
+         "geometry": None},
+
+        {"type": "Feature",
+         "properties": {"name": "Crossed line", "expect": "line self-intersection"},
+         "geometry": {"type": "LineString", "coordinates": [
+             [-0.220, 51.480], [-0.180, 51.490], [-0.220, 51.490], [-0.180, 51.480]]}},
+
+        {"type": "Feature",
+         "properties": {"name": "Marker", "expect": "no findings"},
+         "geometry": {"type": "Point", "coordinates": [-0.1300, 51.4900]}},
+    ],
+}
+
+# Japanese cities written (lat, lon) instead of (lon, lat). Longitudes near 140
+# land in the Y slot, beyond the +/-90 latitude range, which makes the swap
+# provable rather than a guess.
+SWAPPED = {
+    "type": "FeatureCollection",
+    "features": [
+        {"type": "Feature", "properties": {"name": "Tokyo"},
+         "geometry": {"type": "Point", "coordinates": [35.6762, 139.6503]}},
+        {"type": "Feature", "properties": {"name": "Osaka"},
+         "geometry": {"type": "Point", "coordinates": [34.6937, 135.5023]}},
+        {"type": "Feature", "properties": {"name": "Sapporo"},
+         "geometry": {"type": "Point", "coordinates": [43.0618, 141.3545]}},
+        {"type": "Feature", "properties": {"name": "Fukuoka"},
+         "geometry": {"type": "Point", "coordinates": [33.5904, 130.4017]}},
+        {"type": "Feature", "properties": {"name": "Kanto box"},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [35.40, 139.40], [35.90, 139.40], [35.90, 140.10],
+             [35.40, 140.10], [35.40, 139.40]]]}},
+    ],
+}
+
+# Declared EPSG:27700 (British National Grid) with eastings/northings, so CRS
+# detection has metadata to read and projected coordinates to reconcile.
+BNG = {
+    "type": "FeatureCollection",
+    "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::27700"}},
+    "features": [
+        {"type": "Feature", "properties": {"name": "Trafalgar Square"},
+         "geometry": {"type": "Point", "coordinates": [530034, 180381]}},
+        {"type": "Feature", "properties": {"name": "Tower of London"},
+         "geometry": {"type": "Point", "coordinates": [533627, 180527]}},
+        {"type": "Feature", "properties": {"name": "Greenwich Observatory"},
+         "geometry": {"type": "Point", "coordinates": [538820, 177330]}},
+        {"type": "Feature", "properties": {"name": "Westminster block"},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [529000, 179000], [531000, 179000], [531000, 180500],
+             [529000, 180500], [529000, 179000]]]}},
+    ],
+}
+
 def write_shp_shx(points):
     """Return (shp_bytes, shx_bytes) for a point shapefile."""
     xs = [p[1] for p in points]
@@ -182,8 +268,16 @@ def main():
     with open(out("not-geospatial.kml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0"?><kml><Placemark><name>unsupported</name></Placemark></kml>\n')
 
+    for name, payload in (("integrity-broken.geojson", BROKEN),
+                          ("integrity-swapped-axes.geojson", SWAPPED),
+                          ("integrity-bng-27700.geojson", BNG)):
+        with open(out(name), "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=1)
+
     for name in ("london-mixed.geojson", "uk-stations.csv", "german-cities-shapefile.zip",
-                 "malformed.geojson", "not-geospatial.kml"):
+                 "malformed.geojson", "not-geospatial.kml",
+                 "integrity-broken.geojson", "integrity-swapped-axes.geojson",
+                 "integrity-bng-27700.geojson"):
         print(f"{name:34} {os.path.getsize(out(name)):>10,} bytes")
 
     if args.big:

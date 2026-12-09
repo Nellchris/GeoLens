@@ -18,8 +18,9 @@ import spatialAnalysisPanel from './ui/panel-spatial-analysis.js';
 import * as vectorLoader from './core/vector-loader.js';
 import * as crsUtils from './core/crs-utils.js';
 import * as geometryValidator from './core/geometry-validator.js';
+import { runDiagnostics } from './ui/panel-integrity.js';
 
-export const VERSION = '0.1.0-phase1';
+export const VERSION = '0.2.0-phase2';
 
 const PANEL_MODULES = [dataExplorerPanel, integrityPanel, eoExplorerPanel, spatialAnalysisPanel];
 
@@ -58,7 +59,7 @@ function mountPanels() {
 function boot(Alpine) {
   const store = registerAppState(Alpine);
 
-  for (const panel of PANEL_MODULES) panel.register(Alpine);
+  for (const panel of PANEL_MODULES) panel.register(Alpine, store);
   mountPanels();
 
   // The map renders off registry events, so bind before the map exists —
@@ -79,6 +80,7 @@ function boot(Alpine) {
     mapManager,
     panels: PANELS,
     core: { vectorLoader, crsUtils, geometryValidator },
+    runDiagnostics: (layerId) => runDiagnostics(store, store.getLayer(layerId)),
     /** Load a File exactly as the Data Explorer does (validate → parse → add). */
     async loadFile(file) {
       const { geojson, metadata } = await vectorLoader.loadVectorFile(file);

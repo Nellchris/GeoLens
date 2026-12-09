@@ -1,0 +1,83 @@
+{
+ "type": "FeatureCollection",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:EPSG::27700"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Trafalgar Square"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     530034,
+     180381
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tower of London"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     533627,
+     180527
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Greenwich Observatory"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     538820,
+     177330
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Westminster block"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       529000,
+       179000
+      ],
+      [
+       531000,
+       179000
+      ],
+      [
+       531000,
+       180500
+      ],
+      [
+       529000,
+       180500
+      ],
+      [
+       529000,
+       179000
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

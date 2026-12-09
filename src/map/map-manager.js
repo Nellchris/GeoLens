@@ -7,7 +7,8 @@
  */
 
 import { getLayerData } from '../app-state.js';
-import { renderKindsFor } from '../core/geometry-validator.js';
+import { renderKindsFor, eachPart } from '../core/geometry-validator.js';
+import { bboxFromGeoJson } from '../core/crs-utils.js';
 
 /**
  * Free raster basemaps. Both need attribution (set below) and are fine for
@@ -36,6 +37,24 @@ export const DEFAULT_BASEMAP = 'osm';
 
 const SOURCE_PREFIX = 'geolens-src-';
 const LAYER_PREFIX = 'geolens-lyr-';
+
+/** Diagnostic overlay ids — one set, repointed at whichever layer is selected. */
+const DIAG = {
+  featureSource: 'geolens-diag-feature',
+  vertexSource: 'geolens-diag-vertices',
+  fill: 'geolens-diag-fill',
+  halo: 'geolens-diag-halo',
+  core: 'geolens-diag-core',
+  point: 'geolens-diag-point',
+  vertices: 'geolens-diag-vertex',
+};
+
+/** Severity palette for the overlay. Shape and motion carry the signal too. */
+export const DIAGNOSTIC_COLORS = {
+  error: '#fb7185',
+  warning: '#fbbf24',
+  info: '#38bdf8',
+};
 
 function basemapStyle(key) {
   const basemap = BASEMAPS[key] || BASEMAPS[DEFAULT_BASEMAP];
@@ -69,6 +88,13 @@ export class MapManager {
     this.rendered = new Map();
     this.queue = [];
     this.popup = null;
+
+    // diagnostic overlay
+    this.diagnosticMode = false;
+    this.highlight = null;          // { layerId, featureIndex, severity }
+    this.pulseFrame = null;
+    this.hatchImages = new Set();
+    this.onDiagnosticSelect = null; // set by the Integrity panel
   }
 
   /**
@@ -141,6 +167,10 @@ export class MapManager {
       if (event === 'layer:add') this.addLayer(layer);
       else if (event === 'layer:remove') this.removeLayer(layer.id);
       else if (event === 'layer:visibility') this.setVisibility(layer.id, layer.visible);
+      else if (event === 'layer:data') {
+        this.refreshLayer(layer.id);
+        if (this.highlight && this.highlight.layerId === layer.id) this.clearHighlight();
+      }
     });
     // Render anything already in the registry (e.g. after a hot reload).
     for (const layer of store.layers) this.addLayer(layer);
@@ -163,7 +193,7 @@ export class MapManager {
 
     const sourceId = this.sourceId(layer.id);
     if (!this.map.getSource(sourceId)) {
-      this.map.addSource(sourceId, { type: 'geojson', data });
+      this.map.addSource(sourceId, { type: 'geojson', data: withFeatureIds(data) });
     }
 
     const style = layer.style || {};
@@ -234,6 +264,18 @@ export class MapManager {
     this.map.on('click', maplibreLayerId, (event) => {
       const feature = event.features && event.features[0];
       if (!feature) return;
+
+      // In diagnostic mode the Integrity panel owns feature clicks.
+      if (this.diagnosticMode && typeof this.onDiagnosticSelect === 'function') {
+        this.onDiagnosticSelect({
+          layerId: layer.id,
+          featureIndex: typeof feature.id === 'number' ? feature.id : null,
+          geometryType: feature.geometry ? feature.geometry.type : null,
+          lngLat: event.lngLat,
+        });
+        return;
+      }
+
       const props = feature.properties || {};
       const rows = Object.keys(props).slice(0, 12).map((key) => {
         const value = props[key] === null || props[key] === '' ? '—' : String(props[key]);
@@ -268,6 +310,7 @@ export class MapManager {
       const sourceId = this.sourceId(id);
       if (this.map.getSource(sourceId)) this.map.removeSource(sourceId);
       this.rendered.delete(id);
+      if (this.highlight && this.highlight.layerId === id) this.clearHighlight();
       if (this.popup) this.popup.remove();
     });
   }
@@ -290,7 +333,7 @@ export class MapManager {
     this.whenReady(() => {
       const source = this.map.getSource(this.sourceId(id));
       const data = getLayerData(id);
-      if (source && data) source.setData(data);
+      if (source && data) source.setData(withFeatureIds(data));
     });
   }
 
@@ -321,8 +364,19 @@ export class MapManager {
   }
 
   _fitBbox(bbox, options = {}) {
-    const [minX, minY, maxX, maxY] = bbox;
-    if (![minX, minY, maxX, maxY].every(Number.isFinite)) return;
+    if (!bbox || !bbox.every(Number.isFinite)) return;
+
+    // Swapped axes and projected coordinates produce bboxes MapLibre refuses
+    // (latitude beyond +-90). Clamp rather than throw: the Integrity panel
+    // explains the cause, and the camera still moves somewhere defensible.
+    const clampLon = (v) => Math.max(-180, Math.min(180, v));
+    const clampLat = (v) => Math.max(-85.05112878, Math.min(85.05112878, v));
+    const [minX, minY, maxX, maxY] = [
+      clampLon(bbox[0]), clampLat(bbox[1]), clampLon(bbox[2]), clampLat(bbox[3]),
+    ];
+    if (minX !== bbox[0] || minY !== bbox[1] || maxX !== bbox[2] || maxY !== bbox[3]) {
+      console.warn('[map-manager] extent falls outside lon/lat; clamped for the camera', bbox);
+    }
 
     const degenerate = Math.abs(maxX - minX) < 1e-7 && Math.abs(maxY - minY) < 1e-7;
     if (degenerate) {
@@ -352,6 +406,236 @@ export class MapManager {
     });
   }
 
+  // ── Diagnostic overlay ──────────────────────────────────────────────
+
+  /**
+   * Diagnostic mode dims the ordinary cartography so flagged geometry reads
+   * first, and hands feature clicks to the Integrity panel.
+   */
+  setDiagnosticMode(on) {
+    this.diagnosticMode = !!on;
+    this.whenReady(() => {
+      for (const [, entry] of this.rendered) {
+        const style = entry.layer.style || {};
+        for (const id of entry.maplibreLayerIds) {
+          if (!this.map.getLayer(id)) continue;
+          const kind = this.map.getLayer(id).type;
+          if (kind === 'fill') {
+            this.map.setPaintProperty(id, 'fill-opacity',
+              this.diagnosticMode ? (style.fillOpacity ?? 0.35) * 0.35 : (style.fillOpacity ?? 0.35));
+          } else if (kind === 'line') {
+            this.map.setPaintProperty(id, 'line-opacity', this.diagnosticMode ? 0.4 : 0.95);
+          } else if (kind === 'circle') {
+            this.map.setPaintProperty(id, 'circle-opacity', this.diagnosticMode ? 0.35 : 0.85);
+          }
+        }
+      }
+      if (!this.diagnosticMode) this.clearHighlight();
+    });
+  }
+
+  /**
+   * Mark one feature as the subject of a diagnostic, and optionally the exact
+   * positions that triggered it.
+   *
+   * The geometry is copied into the overlay's own source rather than filtered
+   * out of the layer's: MapLibre discards some of the very geometry this panel
+   * exists to show (a symmetric bowtie has zero net area and never reaches a
+   * tile), and rings are redrawn as lines so a broken ring still outlines.
+   *
+   * @param {string} layerId   registry layer id
+   * @param {number} featureIndex index into the layer's FeatureCollection
+   * @param {{severity?:string, coordinates?:Array, zoom?:boolean}} [options]
+   */
+  highlightFeature(layerId, featureIndex, options = {}) {
+    this.whenReady(() => {
+      const data = getLayerData(layerId);
+      const feature = data && data.features && data.features[featureIndex];
+      if (!feature || !feature.geometry) return;
+
+      const severity = options.severity || 'error';
+      const color = DIAGNOSTIC_COLORS[severity] || DIAGNOSTIC_COLORS.error;
+
+      this._removeDiagnosticLayers();
+      this._ensureHatch(severity, color);
+      this._ensureDiagnosticSources();
+
+      this.map.getSource(DIAG.featureSource).setData({
+        type: 'FeatureCollection',
+        features: diagnosticParts(feature.geometry),
+      });
+
+      const roleIs = (role) => ['==', ['get', 'role'], role];
+
+      // hatched interior — a pattern, not a flat wash
+      this.map.addLayer({
+        id: DIAG.fill,
+        type: 'fill',
+        source: DIAG.featureSource,
+        filter: roleIs('fill'),
+        paint: { 'fill-pattern': `geolens-hatch-${severity}`, 'fill-opacity': 0.9 },
+      });
+
+      // pulsing dashed halo around every ring or line of the feature
+      this.map.addLayer({
+        id: DIAG.halo,
+        type: 'line',
+        source: DIAG.featureSource,
+        filter: roleIs('outline'),
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': color,
+          'line-width': 6,
+          'line-opacity': 0.45,
+          'line-dasharray': [1.4, 1.4],
+        },
+      });
+
+      // crisp core stroke so the shape stays readable under the pulse
+      this.map.addLayer({
+        id: DIAG.core,
+        type: 'line',
+        source: DIAG.featureSource,
+        filter: roleIs('outline'),
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': color, 'line-width': 1.4, 'line-opacity': 1 },
+      });
+
+      // flagged point features
+      this.map.addLayer({
+        id: DIAG.point,
+        type: 'circle',
+        source: DIAG.featureSource,
+        filter: roleIs('point'),
+        paint: {
+          'circle-radius': 9,
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': color,
+          'circle-stroke-width': 2.5,
+          'circle-stroke-opacity': 0.9,
+        },
+      });
+
+      // the exact offending vertices
+      const coordinates = (options.coordinates || []).filter(
+        (c) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]),
+      );
+      this.map.getSource(DIAG.vertexSource).setData({
+        type: 'FeatureCollection',
+        features: coordinates.map((c) => ({
+          type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [c[0], c[1]] },
+        })),
+      });
+      this.map.addLayer({
+        id: DIAG.vertices,
+        type: 'circle',
+        source: DIAG.vertexSource,
+        paint: {
+          'circle-radius': 5,
+          'circle-color': color,
+          'circle-stroke-color': '#0b0f14',
+          'circle-stroke-width': 1.5,
+        },
+      });
+
+      this.highlight = { layerId, featureIndex, severity, color, vertices: coordinates.length };
+      this._startPulse();
+
+      if (options.zoom !== false) this.zoomToFeature(layerId, featureIndex, options);
+    });
+  }
+
+  /** Drop the overlay and stop the animation. */
+  clearHighlight() {
+    this._stopPulse();
+    this._removeDiagnosticLayers();
+    this.highlight = null;
+  }
+
+  /** Zoom to one feature of a layer. */
+  zoomToFeature(layerId, featureIndex, options = {}) {
+    this.whenReady(() => {
+      const data = getLayerData(layerId);
+      const feature = data && data.features && data.features[featureIndex];
+      if (!feature) return;
+      const bbox = options.coordinates && options.coordinates.length
+        ? bboxOfPositions(options.coordinates)
+        : bboxFromGeoJson(feature);
+      if (bbox) this._fitBbox(bbox, { padding: 110, maxZoom: 17, pointZoom: 15, ...options });
+    });
+  }
+
+  _ensureDiagnosticSources() {
+    const empty = { type: 'FeatureCollection', features: [] };
+    for (const id of [DIAG.featureSource, DIAG.vertexSource]) {
+      if (!this.map.getSource(id)) this.map.addSource(id, { type: 'geojson', data: empty });
+    }
+  }
+
+  _removeDiagnosticLayers() {
+    for (const id of [DIAG.fill, DIAG.halo, DIAG.core, DIAG.point, DIAG.vertices]) {
+      if (this.map && this.map.getLayer(id)) this.map.removeLayer(id);
+    }
+  }
+
+  /** A diagonal hatch image, drawn once per severity. */
+  _ensureHatch(severity, color) {
+    const name = `geolens-hatch-${severity}`;
+    if (this.hatchImages.has(name) || this.map.hasImage(name)) {
+      this.hatchImages.add(name);
+      return;
+    }
+    const size = 16;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 2;
+    for (let offset = -size; offset < size * 2; offset += 6) {
+      ctx.beginPath();
+      ctx.moveTo(offset, 0);
+      ctx.lineTo(offset + size, size);
+      ctx.stroke();
+    }
+    this.map.addImage(name, ctx.getImageData(0, 0, size, size), { pixelRatio: 2 });
+    this.hatchImages.add(name);
+  }
+
+  /**
+   * MapLibre expressions cannot read the clock, so the pulse is driven here:
+   * halo width and opacity breathe, vertex markers throb in counter-phase.
+   */
+  _startPulse() {
+    this._stopPulse();
+    const started = performance.now();
+    const step = (now) => {
+      if (!this.map || !this.highlight) return;
+      const t = (now - started) / 1000;
+      const wave = (Math.sin(t * 2.4) + 1) / 2;          // 0 … 1
+      if (this.map.getLayer(DIAG.halo)) {
+        this.map.setPaintProperty(DIAG.halo, 'line-width', 4 + wave * 5);
+        this.map.setPaintProperty(DIAG.halo, 'line-opacity', 0.25 + wave * 0.45);
+      }
+      if (this.map.getLayer(DIAG.vertices)) {
+        this.map.setPaintProperty(DIAG.vertices, 'circle-radius', 4.5 + (1 - wave) * 3);
+      }
+      if (this.map.getLayer(DIAG.point)) {
+        this.map.setPaintProperty(DIAG.point, 'circle-radius', 8 + wave * 5);
+        this.map.setPaintProperty(DIAG.point, 'circle-stroke-opacity', 0.55 + wave * 0.45);
+      }
+      this.pulseFrame = requestAnimationFrame(step);
+    };
+    this.pulseFrame = requestAnimationFrame(step);
+  }
+
+  _stopPulse() {
+    if (this.pulseFrame) cancelAnimationFrame(this.pulseFrame);
+    this.pulseFrame = null;
+  }
+
   resize() {
     if (this.map) this.map.resize();
   }
@@ -364,6 +648,70 @@ export class MapManager {
     this.ready = false;
     this.rendered.clear();
   }
+}
+
+/**
+ * MapLibre needs a feature id to filter on. Index-as-id is assigned on a
+ * shallow copy so the registry's own GeoJSON — what Fix & Export writes out —
+ * is never touched.
+ */
+function withFeatureIds(data) {
+  if (!data || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) return data;
+  return {
+    ...data,
+    features: data.features.map((feature, index) => (
+      feature && typeof feature === 'object' ? { ...feature, id: index } : feature
+    )),
+  };
+}
+
+/**
+ * Split a geometry into the pieces the overlay draws: the polygon itself for
+ * the hatch, every ring and line re-expressed as lines for the outline, and
+ * any point positions for the marker. Rings are left exactly as authored, so
+ * an unclosed ring still reads as unclosed.
+ */
+function diagnosticParts(geometry) {
+  const features = [];
+  const lines = [];
+  const points = [];
+
+  eachPart(geometry, (part) => {
+    if (part.kind === 'point') {
+      for (const position of part.positions) if (Array.isArray(position)) points.push(position);
+    } else if (part.positions.length >= 2) {
+      lines.push(part.positions);
+    }
+  });
+
+  if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
+    features.push({ type: 'Feature', properties: { role: 'fill' }, geometry });
+  }
+  if (lines.length) {
+    features.push({
+      type: 'Feature',
+      properties: { role: 'outline' },
+      geometry: { type: 'MultiLineString', coordinates: lines },
+    });
+  }
+  if (points.length) {
+    features.push({
+      type: 'Feature',
+      properties: { role: 'point' },
+      geometry: { type: 'MultiPoint', coordinates: points },
+    });
+  }
+  return features;
+}
+
+function bboxOfPositions(positions) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of positions) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  }
+  return Number.isFinite(minX) ? [minX, minY, maxX, maxY] : null;
 }
 
 function escapeHtml(value) {

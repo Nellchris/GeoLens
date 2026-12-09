@@ -13,7 +13,7 @@
 
 export const PANELS = [
   { id: 'data',      label: 'Data Explorer',    enabled: true  },
-  { id: 'integrity', label: 'Integrity',        enabled: false },
+  { id: 'integrity', label: 'Integrity',        enabled: true  },
   { id: 'eo',        label: 'EO Explorer',      enabled: false },
   { id: 'spatial',   label: 'Spatial Analysis', enabled: false },
 ];
@@ -72,6 +72,13 @@ export function createAppState() {
 
     panels: PANELS,
 
+    /**
+     * Integrity reports, keyed by layer id:
+     * { layerId, crs, geometry, ranAt, durationMs }. Written by the Integrity
+     * panel's runner as layers arrive, read by any panel that wants them.
+     */
+    diagnostics: {},
+
     /** Registry change subscribers (map manager, future panels). */
     listeners: [],
 
@@ -112,6 +119,7 @@ export function createAppState() {
       if (i === -1) return false;
       const [layer] = this.layers.splice(i, 1);
       rawData.delete(id);
+      delete this.diagnostics[id];
       this.emit('layer:remove', layer);
       return true;
     },
@@ -133,6 +141,37 @@ export function createAppState() {
     /** Raw parsed GeoJSON (bypasses the reactive proxy). */
     layerData(id) {
       return getLayerData(id);
+    },
+
+    /**
+     * Swap a layer's geometry for a corrected version (axis swap, repair),
+     * keeping its id, name and style. Metadata is merged, not replaced.
+     */
+    replaceLayerData(id, geojson, metadataPatch = {}) {
+      const layer = this.getLayer(id);
+      if (!layer) return null;
+      rawData.set(id, geojson);
+      layer.data = geojson;
+      layer.metadata = { ...layer.metadata, ...metadataPatch };
+      this.emit('layer:data', layer);
+      return layer;
+    },
+
+    // ── diagnostics ───────────────────────────────────────────────────
+
+    setDiagnostic(layerId, report) {
+      this.diagnostics = { ...this.diagnostics, [layerId]: report };
+      return report;
+    },
+
+    getDiagnostic(layerId) {
+      return this.diagnostics[layerId] || null;
+    },
+
+    clearDiagnostic(layerId) {
+      const next = { ...this.diagnostics };
+      delete next[layerId];
+      this.diagnostics = next;
     },
 
     /** Keep sidebar names unambiguous when the same file is loaded twice. */

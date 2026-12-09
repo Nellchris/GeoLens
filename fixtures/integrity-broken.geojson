@@ -1,0 +1,195 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Clean square",
+    "expect": "no findings"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.16,
+       51.5
+      ],
+      [
+       -0.14,
+       51.5
+      ],
+      [
+       -0.14,
+       51.52
+      ],
+      [
+       -0.16,
+       51.52
+      ],
+      [
+       -0.16,
+       51.5
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bowtie",
+    "expect": "self-intersection"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.2,
+       51.5
+      ],
+      [
+       -0.18,
+       51.52
+      ],
+      [
+       -0.18,
+       51.5
+      ],
+      [
+       -0.2,
+       51.52
+      ],
+      [
+       -0.2,
+       51.5
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Unclosed ring",
+    "expect": "unclosed ring"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.12,
+       51.5
+      ],
+      [
+       -0.1,
+       51.5
+      ],
+      [
+       -0.1,
+       51.52
+      ],
+      [
+       -0.12,
+       51.52
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Duplicate vertices",
+    "expect": "2 duplicate vertices"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.08,
+       51.5
+      ],
+      [
+       -0.08,
+       51.5
+      ],
+      [
+       -0.06,
+       51.5
+      ],
+      [
+       -0.06,
+       51.52
+      ],
+      [
+       -0.06,
+       51.52
+      ],
+      [
+       -0.08,
+       51.52
+      ],
+      [
+       -0.08,
+       51.5
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "No geometry",
+    "expect": "null geometry"
+   },
+   "geometry": null
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Crossed line",
+    "expect": "line self-intersection"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -0.22,
+      51.48
+     ],
+     [
+      -0.18,
+      51.49
+     ],
+     [
+      -0.22,
+      51.49
+     ],
+     [
+      -0.18,
+      51.48
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Marker",
+    "expect": "no findings"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.13,
+     51.49
+    ]
+   }
+  }
+ ]
+}

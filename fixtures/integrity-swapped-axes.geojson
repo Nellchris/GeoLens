@@ -1,0 +1,90 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tokyo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.6762,
+     139.6503
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Osaka"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     34.6937,
+     135.5023
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sapporo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     43.0618,
+     141.3545
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fukuoka"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.5904,
+     130.4017
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kanto box"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       35.4,
+       139.4
+      ],
+      [
+       35.9,
+       139.4
+      ],
+      [
+       35.9,
+       140.1
+      ],
+      [
+       35.4,
+       140.1
+      ],
+      [
+       35.4,
+       139.4
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,279 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Shoreditch",
+    "category": "commercial",
+    "population": 1200,
+    "active": true,
+    "code": "007",
+    "rating": 4.5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.0778,
+     51.5265
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hoxton",
+    "category": "residential",
+    "population": 9,
+    "active": true,
+    "code": "08",
+    "note": "under survey"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.082,
+     51.532
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hackney Wick",
+    "category": "industrial",
+    "population": 100,
+    "active": false,
+    "code": "123"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.024,
+     51.544
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "London Fields",
+    "category": "park",
+    "population": 10,
+    "active": true,
+    "rating": "unrated"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.06,
+     51.541
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dalston",
+    "category": "retail",
+    "population": 870,
+    "active": true,
+    "code": "044",
+    "note": "high street"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.075,
+     51.546
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Clapton",
+    "category": "residential",
+    "population": 45,
+    "code": "091"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.056,
+     51.561
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Stoke Newington",
+    "category": "civic",
+    "population": 320,
+    "active": false,
+    "rating": 3
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.075,
+     51.562
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bethnal Green",
+    "category": "residential",
+    "population": 2400,
+    "active": true,
+    "code": "012"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.055,
+     51.527
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Victoria Park",
+    "category": "park",
+    "population": null,
+    "active": true
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.045,
+       51.534
+      ],
+      [
+       -0.033,
+       51.534
+      ],
+      [
+       -0.033,
+       51.54
+      ],
+      [
+       -0.045,
+       51.54
+      ],
+      [
+       -0.045,
+       51.534
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mile End",
+    "population": 1800,
+    "active": false,
+    "code": "066"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.033,
+     51.525
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bow",
+    "category": "industrial",
+    "population": 95,
+    "note": "rail depot",
+    "rating": 2
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.019,
+     51.528
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Haggerston",
+    "category": "commercial",
+    "active": true,
+    "code": "031"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.072,
+     51.538
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Canal basin",
+    "category": "civic",
+    "population": 7,
+    "active": false
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -0.07,
+       51.53
+      ],
+      [
+       -0.064,
+       51.53
+      ],
+      [
+       -0.064,
+       51.533
+      ],
+      [
+       -0.07,
+       51.533
+      ],
+      [
+       -0.07,
+       51.53
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Unnamed plot",
+    "population": "",
+    "code": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.088,
+     51.524
+    ]
+   }
+  }
+ ]
+}

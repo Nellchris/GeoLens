@@ -4,7 +4,8 @@ A client-side geospatial workbench. Everything — parsing, geometry, rendering 
 runs in the browser; there is no backend and no build step, so the `src/` folder
 can be served as-is from GitHub Pages.
 
-**Status: Phase 2 complete** (scaffold, vector upload, map render, integrity checks).
+**Status: Phase 3 complete** — the vector workflow is finished: load, inspect,
+validate, style, export.
 
 ## Run it
 
@@ -61,6 +62,35 @@ not have to be open — and the report is kept in `$store.app.diagnostics`.
   copy, re-validates it, and downloads the result. The registry's own GeoJSON
   is never mutated.
 
+## What Phase 3 adds
+
+The Data Explorer now covers the whole vector workflow.
+
+- **Layer summary**: feature and field counts, geometry types, CRS and extent,
+  then a per-attribute profile — detected type, null count, unique count. A
+  field whose values are all numeric *text* (anything loaded from CSV) is
+  reported as `number (text)` and sorts numerically, so 100 does not come
+  before 9. Null counts include features missing the field entirely, which is
+  the normal state of a ragged collection.
+- **Attribute table**: dense, sortable by any column (click to toggle
+  ascending/descending, click again to clear), paginated at 50 rows once a
+  layer passes 500 features. Blank values always sort last, in both
+  directions, so they never push data off the first page. The panel widens to
+  read wide tables.
+- **Table and map, both ways**: hovering a row outlines the feature, clicking
+  one fits the map to it, and clicking a feature on the map selects its row —
+  paging to it first when the table is paginated. The emphasis outline is
+  deliberately plainer than the Integrity overlay: no hatch, no pulse.
+- **Symbology**: single colour or categorical by any attribute, with colours
+  drawn from an eight-colour palette, a legend with per-value counts, and
+  editable swatches. Opacity, stroke width, point radius and polygon fill all
+  apply on change — there is no apply button. Symbology lives on the layer in
+  the registry, so it survives panel switches.
+- **Export**: GeoJSON or CSV, named `{original}_export.{ext}`. The CSV carries
+  every attribute plus `centroid_lon`, `centroid_lat` and `geometry_type`.
+  Exports reflect the layer as it stands, including Integrity repairs — which
+  now replace the layer's geometry rather than only landing in a download.
+
 ## Architecture
 
 ```
@@ -71,6 +101,7 @@ src/
   core/
     vector-loader.js      File -> { geojson, metadata }, size cap, per-format errors
     geometry-validator.js validateGeometry / fixGeometry + the issue catalogue
+    attributes.js         profiling, sorting, categories, CSV/GeoJSON export
     crs-utils.js          detectCRS, checkAxisSwap, reproject, swapAxes, bbox
     raster-loader.js      placeholder — Phase 3
     spectral-indices.js   placeholder — Phase 3
@@ -99,7 +130,11 @@ Each layer:
   metadata: { crs, bbox, featureCount, geometryTypes, format, fileName,
               fileSize, positions, propertyKeys, warnings, ... },
   visible,
-  style: { color, outlineColor, fillOpacity, lineWidth, circleRadius }
+  style: {                      // symbology — edited by the Data Explorer
+    mode: 'single' | 'categorical',
+    color, categoryField, categories: [{ value, color, count }],
+    otherColor, outlineColor, opacity, strokeWidth, fillEnabled, pointRadius
+  }
 }
 ```
 
@@ -134,6 +169,8 @@ python fixtures/make-fixtures.py
 | `integrity-broken.geojson` | one defect per feature: bowtie, unclosed ring, duplicate vertices, null geometry, crossed line |
 | `integrity-swapped-axes.geojson` | Japanese cities written (lat, lon) — provable axis swap |
 | `integrity-bng-27700.geojson` | declared EPSG:27700 with eastings/northings |
+| `attributes-mixed.geojson` | ragged attributes, a mixed-type field, numeric values that sort differently as text |
+| `large-points-640.geojson` | 640 points, for the pagination path |
 
 For the size cap, pass `--big <path>` to write a >25 MB GeoJSON.
 

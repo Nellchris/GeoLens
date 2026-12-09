@@ -13,6 +13,7 @@
 
 import { detectCRS, swapAxes, bboxFromGeoJson, formatBbox } from '../core/crs-utils.js';
 import { validateGeometry, fixGeometry, describeFixes, ISSUE_TYPES } from '../core/geometry-validator.js';
+import { downloadText, toGeoJsonText, exportFileName } from '../core/attributes.js';
 import { mapManager } from '../map/map-manager.js';
 
 /** Run both analyses over one layer and store the report. */
@@ -292,29 +293,33 @@ export function integrityComponent(store) {
       return { layer, geojson, applied, log, revalidation };
     },
 
+    /**
+     * Repair, keep, and write out. The repaired geometry replaces the layer in
+     * the registry as well as being downloaded — otherwise the map, the
+     * Data Explorer's export and this download would disagree about what the
+     * layer is.
+     */
     fixAndExport() {
       const result = this.buildFix();
       if (!result) return;
 
-      const name = (result.layer.metadata.fileName || result.layer.name || 'layer')
-        .replace(/\.[^.]+$/, '');
-      const blob = new Blob([JSON.stringify(result.geojson)], { type: 'application/geo+json' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = name + '-fixed.geojson';
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      store.replaceLayerData(result.layer.id, result.geojson, {
+        bbox: bboxFromGeoJson(result.geojson),
+        repairedAt: new Date().toISOString(),
+      });
+
+      const fileName = exportFileName(result.layer.metadata.fileName || result.layer.name, 'geojson')
+        .replace('_export.', '_fixed.');
+      downloadText(fileName, toGeoJsonText(result.geojson), 'application/geo+json');
 
       this.lastFix = {
         applied: result.applied,
         log: result.log,
-        fileName: anchor.download,
+        fileName,
         remainingErrors: result.revalidation.summary.errorCount,
         remainingWarnings: result.revalidation.summary.warningCount,
       };
+      this.resetSelection();
     },
 
     // ── axis swap ───────────────────────────────────────────────────
@@ -603,7 +608,7 @@ export function template() {
             </div>
 
             <div x-show="lastFix" class="mt-2 border-l-2 border-emerald-500/60 bg-emerald-500/[0.07] py-1.5 pl-2 pr-2">
-              <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-emerald-300">exported</p>
+              <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-emerald-300">applied to layer &amp; exported</p>
               <p class="mt-0.5 break-all font-mono text-[10px] text-slate-300" x-text="lastFix ? lastFix.fileName : ''"></p>
               <template x-for="line in (lastFix ? lastFix.log : [])" :key="line">
                 <p class="text-[10px] leading-snug text-slate-400" x-text="line"></p>

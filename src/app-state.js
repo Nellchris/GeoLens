@@ -41,17 +41,31 @@ export function getLayerData(id) {
 let idSeq = 0;
 const nextId = () => `layer-${Date.now().toString(36)}-${(++idSeq).toString(36)}`;
 
-/** Default cartography for a layer, derived from its geometry types. */
+/** The qualitative ramp categorical symbology draws from. */
+export const CATEGORY_PALETTE = PALETTE;
+
+/**
+ * Default cartography for a layer. This object is the symbology state: the
+ * Data Explorer edits it in place through updateLayerStyle(), the map renders
+ * from it, and because it lives on the layer it survives panel switches.
+ */
 export function defaultStyle(index = 0) {
-  const color = PALETTE[index % PALETTE.length];
   return {
-    color,
+    mode: 'single',               // 'single' | 'categorical'
+    color: PALETTE[index % PALETTE.length],
+    categoryField: null,          // property name driving categorical colour
+    categories: [],               // [{ value, color, count }]
+    otherColor: '#64748b',        // values beyond the palette, and nulls
     outlineColor: '#0b0f14',
-    fillOpacity: 0.35,
-    lineWidth: 1.6,
-    circleRadius: 4.5,
+    opacity: 0.8,                 // strokes and points literally; fills at 45% of it
+    strokeWidth: 1.6,
+    fillEnabled: true,
+    pointRadius: 4.5,
   };
 }
+
+/** Fills read lighter than strokes at the same nominal opacity. */
+export const FILL_OPACITY_RATIO = 0.45;
 
 export function createAppState() {
   return {
@@ -61,6 +75,9 @@ export function createAppState() {
 
     /** Active panel id — one of PANELS[].id */
     activePanel: 'data',
+
+    /** Widened sidebar, for reading the attribute table. */
+    panelWide: false,
 
     /** Upload lifecycle for the Data Explorer. */
     uploadStatus: {
@@ -157,6 +174,18 @@ export function createAppState() {
       return layer;
     },
 
+    /**
+     * Merge a patch into a layer's symbology. The map listens for the event
+     * and repaints; nothing else needs to know a style changed.
+     */
+    updateLayerStyle(id, patch) {
+      const layer = this.getLayer(id);
+      if (!layer) return null;
+      layer.style = { ...layer.style, ...patch };
+      this.emit('layer:style', layer);
+      return layer.style;
+    },
+
     // ── diagnostics ───────────────────────────────────────────────────
 
     setDiagnostic(layerId, report) {
@@ -188,6 +217,10 @@ export function createAppState() {
     },
 
     // ── ui state ──────────────────────────────────────────────────────
+
+    setPanelWide(wide) {
+      this.panelWide = !!wide;
+    },
 
     setActivePanel(id) {
       // Panels that are not functional yet are still navigable — they show

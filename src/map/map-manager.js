@@ -6,7 +6,7 @@
  * any panel that mutates the registry updates the map for free.
  */
 
-import { getLayerData } from '../app-state.js';
+import { getLayerData, FILL_OPACITY_RATIO } from '../app-state.js';
 import { renderKindsFor, eachPart } from '../core/geometry-validator.js';
 import { bboxFromGeoJson } from '../core/crs-utils.js';
 
@@ -39,6 +39,14 @@ const SOURCE_PREFIX = 'geolens-src-';
 const LAYER_PREFIX = 'geolens-lyr-';
 
 /** Diagnostic overlay ids — one set, repointed at whichever layer is selected. */
+/** Emphasis overlay — the Data Explorer's light touch, distinct from DIAG. */
+const EMPH = {
+  source: 'geolens-emph',
+  line: 'geolens-emph-line',
+  point: 'geolens-emph-point',
+};
+const EMPHASIS_COLOR = '#e2e8f0';
+
 const DIAG = {
   featureSource: 'geolens-diag-feature',
   vertexSource: 'geolens-diag-vertices',
@@ -95,6 +103,8 @@ export class MapManager {
     this.pulseFrame = null;
     this.hatchImages = new Set();
     this.onDiagnosticSelect = null; // set by the Integrity panel
+    this.onFeatureSelect = null;    // set by the Data Explorer
+    this.emphasis = null;
   }
 
   /**
@@ -167,6 +177,7 @@ export class MapManager {
       if (event === 'layer:add') this.addLayer(layer);
       else if (event === 'layer:remove') this.removeLayer(layer.id);
       else if (event === 'layer:visibility') this.setVisibility(layer.id, layer.visible);
+      else if (event === 'layer:style') this.applyStyle(layer.id);
       else if (event === 'layer:data') {
         this.refreshLayer(layer.id);
         if (this.highlight && this.highlight.layerId === layer.id) this.clearHighlight();
@@ -197,7 +208,7 @@ export class MapManager {
     }
 
     const style = layer.style || {};
-    const color = style.color || '#38bdf8';
+    const paint = this._paintValues(style);
     const visibility = layer.visible === false ? 'none' : 'visible';
     const types = (layer.metadata && layer.metadata.geometryTypes) || [];
     const kinds = types.length ? renderKindsFor(types) : ['fill', 'outline', 'line', 'circle'];
@@ -215,7 +226,7 @@ export class MapManager {
         source: sourceId,
         filter: ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false],
         layout: { visibility },
-        paint: { 'fill-color': color, 'fill-opacity': style.fillOpacity ?? 0.35 },
+        paint: { 'fill-color': paint.color, 'fill-opacity': paint.fillOpacity },
       });
     }
     if (kinds.includes('outline')) {
@@ -225,7 +236,11 @@ export class MapManager {
         source: sourceId,
         filter: ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false],
         layout: { visibility, 'line-join': 'round' },
-        paint: { 'line-color': color, 'line-width': (style.lineWidth ?? 1.6) + 0.4, 'line-opacity': 0.95 },
+        paint: {
+          'line-color': paint.color,
+          'line-width': paint.strokeWidth + 0.4,
+          'line-opacity': paint.lineOpacity,
+        },
       });
     }
     if (kinds.includes('line')) {
@@ -235,7 +250,11 @@ export class MapManager {
         source: sourceId,
         filter: ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
         layout: { visibility, 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': color, 'line-width': style.lineWidth ?? 1.8 },
+        paint: {
+          'line-color': paint.color,
+          'line-width': paint.strokeWidth,
+          'line-opacity': paint.lineOpacity,
+        },
       });
     }
     if (kinds.includes('circle')) {
@@ -246,10 +265,10 @@ export class MapManager {
         filter: ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false],
         layout: { visibility },
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 2.5, 8, style.circleRadius ?? 4.5, 14, 7],
-          'circle-color': color,
-          'circle-opacity': 0.85,
-          'circle-stroke-color': style.outlineColor || '#0b0f14',
+          'circle-radius': paint.circleRadius,
+          'circle-color': paint.color,
+          'circle-opacity': paint.circleOpacity,
+          'circle-stroke-color': paint.outlineColor,
           'circle-stroke-width': 1,
         },
       });
@@ -274,6 +293,18 @@ export class MapManager {
           lngLat: event.lngLat,
         });
         return;
+      }
+
+      // Outside diagnostics the Data Explorer gets first refusal, so a click
+      // on the map can drive the attribute table.
+      if (typeof this.onFeatureSelect === 'function') {
+        const handled = this.onFeatureSelect({
+          layerId: layer.id,
+          featureIndex: typeof feature.id === 'number' ? feature.id : null,
+          geometryType: feature.geometry ? feature.geometry.type : null,
+          lngLat: event.lngLat,
+        });
+        if (handled !== false) return;
       }
 
       const props = feature.properties || {};
@@ -406,6 +437,137 @@ export class MapManager {
     });
   }
 
+  // ── Symbology ───────────────────────────────────────────────────────
+
+  /**
+   * Paint values for a style, with the diagnostic dimming folded in so the
+   * same numbers are used whether a layer is being created, restyled or
+   * dimmed behind an integrity highlight.
+   */
+  _paintValues(style = {}) {
+    const dim = this.diagnosticMode ? 0.35 : 1;
+    const opacity = style.opacity ?? 0.8;
+    const pointRadius = style.pointRadius ?? 4.5;
+    return {
+      color: colorExpression(style),
+      fillOpacity: (style.fillEnabled === false ? 0 : opacity * FILL_OPACITY_RATIO) * dim,
+      lineOpacity: opacity * (this.diagnosticMode ? 0.5 : 1),
+      circleOpacity: opacity * dim,
+      strokeWidth: style.strokeWidth ?? 1.6,
+      outlineColor: style.outlineColor || '#0b0f14',
+      circleRadius: [
+        'interpolate', ['linear'], ['zoom'],
+        2, Math.max(1.5, pointRadius * 0.55),
+        8, pointRadius,
+        14, pointRadius * 1.5,
+      ],
+    };
+  }
+
+  /** Repaint one layer from its current symbology. */
+  applyStyle(layerId) {
+    this.whenReady(() => {
+      const entry = this.rendered.get(layerId);
+      if (!entry) return;
+      const paint = this._paintValues(entry.layer.style || {});
+
+      for (const id of entry.maplibreLayerIds) {
+        if (!this.map.getLayer(id)) continue;
+        const kind = id.slice(id.lastIndexOf('-') + 1);
+        switch (kind) {
+          case 'fill':
+            this.map.setPaintProperty(id, 'fill-color', paint.color);
+            this.map.setPaintProperty(id, 'fill-opacity', paint.fillOpacity);
+            break;
+          case 'outline':
+            this.map.setPaintProperty(id, 'line-color', paint.color);
+            this.map.setPaintProperty(id, 'line-width', paint.strokeWidth + 0.4);
+            this.map.setPaintProperty(id, 'line-opacity', paint.lineOpacity);
+            break;
+          case 'line':
+            this.map.setPaintProperty(id, 'line-color', paint.color);
+            this.map.setPaintProperty(id, 'line-width', paint.strokeWidth);
+            this.map.setPaintProperty(id, 'line-opacity', paint.lineOpacity);
+            break;
+          case 'circle':
+            this.map.setPaintProperty(id, 'circle-color', paint.color);
+            this.map.setPaintProperty(id, 'circle-opacity', paint.circleOpacity);
+            this.map.setPaintProperty(id, 'circle-radius', paint.circleRadius);
+            this.map.setPaintProperty(id, 'circle-stroke-color', paint.outlineColor);
+            break;
+          default:
+            break;
+        }
+      }
+    });
+  }
+
+  /** Repaint every layer — used when diagnostic dimming turns on or off. */
+  applyAllStyles() {
+    for (const layerId of this.rendered.keys()) this.applyStyle(layerId);
+  }
+
+  // ── Emphasis (Data Explorer) ────────────────────────────────────────
+
+  /**
+   * A light, momentary outline of one feature — the table's pointer. It is
+   * deliberately plainer than the diagnostic overlay: no hatch, no pulse.
+   */
+  emphasizeFeature(layerId, featureIndex, options = {}) {
+    this.whenReady(() => {
+      const data = getLayerData(layerId);
+      const feature = data && data.features && data.features[featureIndex];
+      if (!feature || !feature.geometry) return;
+
+      if (!this.map.getSource(EMPH.source)) {
+        this.map.addSource(EMPH.source, {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+      }
+      this.map.getSource(EMPH.source).setData({
+        type: 'FeatureCollection',
+        features: diagnosticParts(feature.geometry),
+      });
+
+      if (!this.map.getLayer(EMPH.line)) {
+        this.map.addLayer({
+          id: EMPH.line,
+          type: 'line',
+          source: EMPH.source,
+          filter: ['==', ['get', 'role'], 'outline'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': EMPHASIS_COLOR, 'line-width': 2.2, 'line-opacity': 0.95 },
+        });
+      }
+      if (!this.map.getLayer(EMPH.point)) {
+        this.map.addLayer({
+          id: EMPH.point,
+          type: 'circle',
+          source: EMPH.source,
+          filter: ['==', ['get', 'role'], 'point'],
+          paint: {
+            'circle-radius': 8,
+            'circle-color': 'rgba(0,0,0,0)',
+            'circle-stroke-color': EMPHASIS_COLOR,
+            'circle-stroke-width': 2,
+          },
+        });
+      }
+
+      this.emphasis = { layerId, featureIndex };
+      if (options.fit) this.zoomToFeature(layerId, featureIndex, options);
+    });
+  }
+
+  clearEmphasis() {
+    if (!this.map) return;
+    for (const id of [EMPH.line, EMPH.point]) {
+      if (this.map.getLayer(id)) this.map.removeLayer(id);
+    }
+    this.emphasis = null;
+  }
+
   // ── Diagnostic overlay ──────────────────────────────────────────────
 
   /**
@@ -415,22 +577,9 @@ export class MapManager {
   setDiagnosticMode(on) {
     this.diagnosticMode = !!on;
     this.whenReady(() => {
-      for (const [, entry] of this.rendered) {
-        const style = entry.layer.style || {};
-        for (const id of entry.maplibreLayerIds) {
-          if (!this.map.getLayer(id)) continue;
-          const kind = this.map.getLayer(id).type;
-          if (kind === 'fill') {
-            this.map.setPaintProperty(id, 'fill-opacity',
-              this.diagnosticMode ? (style.fillOpacity ?? 0.35) * 0.35 : (style.fillOpacity ?? 0.35));
-          } else if (kind === 'line') {
-            this.map.setPaintProperty(id, 'line-opacity', this.diagnosticMode ? 0.4 : 0.95);
-          } else if (kind === 'circle') {
-            this.map.setPaintProperty(id, 'circle-opacity', this.diagnosticMode ? 0.35 : 0.85);
-          }
-        }
-      }
+      this.applyAllStyles();
       if (!this.diagnosticMode) this.clearHighlight();
+      else this.clearEmphasis();
     });
   }
 
@@ -671,6 +820,25 @@ function withFeatureIds(data) {
  * any point positions for the marker. Rings are left exactly as authored, so
  * an unclosed ring still reads as unclosed.
  */
+/**
+ * Fill/line/circle colour for a style: a constant, or a match expression over
+ * the categorical field. Values are compared as strings so numeric and text
+ * categories behave the same.
+ */
+function colorExpression(style = {}) {
+  const fallback = style.color || '#38bdf8';
+  if (style.mode !== 'categorical' || !style.categoryField) return fallback;
+
+  const categories = (style.categories || []).filter((c) => c && c.value !== undefined);
+  if (!categories.length) return fallback;
+
+  const pairs = [];
+  for (const category of categories) {
+    pairs.push(String(category.value), category.color || fallback);
+  }
+  return ['match', ['to-string', ['get', style.categoryField]], ...pairs, style.otherColor || '#64748b'];
+}
+
 function diagnosticParts(geometry) {
   const features = [];
   const lines = [];

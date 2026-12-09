@@ -166,6 +166,97 @@ BNG = {
     ],
 }
 
+# ── 5. Phase 3 attribute fixtures ────────────────────────────────────────────
+# Deliberately ragged: some features lack fields others have, one field mixes
+# types, and the numeric column holds values that sort differently as text
+# (9 < 10 < 100 numerically, "10" < "100" < "9" as strings).
+MIXED_ATTRS = {
+    "type": "FeatureCollection",
+    "features": [
+        {"type": "Feature",
+         "properties": {"name": "Shoreditch", "category": "commercial", "population": 1200,
+                        "active": True, "code": "007", "rating": 4.5},
+         "geometry": {"type": "Point", "coordinates": [-0.0778, 51.5265]}},
+        {"type": "Feature",
+         "properties": {"name": "Hoxton", "category": "residential", "population": 9,
+                        "active": True, "code": "08", "note": "under survey"},
+         "geometry": {"type": "Point", "coordinates": [-0.0820, 51.5320]}},
+        {"type": "Feature",
+         "properties": {"name": "Hackney Wick", "category": "industrial", "population": 100,
+                        "active": False, "code": "123"},
+         "geometry": {"type": "Point", "coordinates": [-0.0240, 51.5440]}},
+        {"type": "Feature",
+         "properties": {"name": "London Fields", "category": "park", "population": 10,
+                        "active": True, "rating": "unrated"},
+         "geometry": {"type": "Point", "coordinates": [-0.0600, 51.5410]}},
+        {"type": "Feature",
+         "properties": {"name": "Dalston", "category": "retail", "population": 870,
+                        "active": True, "code": "044", "note": "high street"},
+         "geometry": {"type": "Point", "coordinates": [-0.0750, 51.5460]}},
+        {"type": "Feature",
+         "properties": {"name": "Clapton", "category": "residential", "population": 45,
+                        "code": "091"},
+         "geometry": {"type": "Point", "coordinates": [-0.0560, 51.5610]}},
+        {"type": "Feature",
+         "properties": {"name": "Stoke Newington", "category": "civic", "population": 320,
+                        "active": False, "rating": 3},
+         "geometry": {"type": "Point", "coordinates": [-0.0750, 51.5620]}},
+        {"type": "Feature",
+         "properties": {"name": "Bethnal Green", "category": "residential", "population": 2400,
+                        "active": True, "code": "012"},
+         "geometry": {"type": "Point", "coordinates": [-0.0550, 51.5270]}},
+        {"type": "Feature",
+         "properties": {"name": "Victoria Park", "category": "park", "population": None,
+                        "active": True},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-0.0450, 51.5340], [-0.0330, 51.5340], [-0.0330, 51.5400],
+             [-0.0450, 51.5400], [-0.0450, 51.5340]]]}},
+        {"type": "Feature",
+         "properties": {"name": "Mile End", "population": 1800, "active": False, "code": "066"},
+         "geometry": {"type": "Point", "coordinates": [-0.0330, 51.5250]}},
+        {"type": "Feature",
+         "properties": {"name": "Bow", "category": "industrial", "population": 95,
+                        "note": "rail depot", "rating": 2},
+         "geometry": {"type": "Point", "coordinates": [-0.0190, 51.5280]}},
+        {"type": "Feature",
+         "properties": {"name": "Haggerston", "category": "commercial", "active": True,
+                        "code": "031"},
+         "geometry": {"type": "Point", "coordinates": [-0.0720, 51.5380]}},
+        {"type": "Feature",
+         "properties": {"name": "Canal basin", "category": "civic", "population": 7,
+                        "active": False},
+         "geometry": {"type": "Polygon", "coordinates": [[
+             [-0.0700, 51.5300], [-0.0640, 51.5300], [-0.0640, 51.5330],
+             [-0.0700, 51.5330], [-0.0700, 51.5300]]]}},
+        {"type": "Feature",
+         "properties": {"name": "Unnamed plot", "population": "", "code": ""},
+         "geometry": {"type": "Point", "coordinates": [-0.0880, 51.5240]}},
+    ],
+}
+
+
+def build_large_points(count=640):
+    """A grid of points across western Europe, for the pagination path."""
+    categories = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"]
+    features = []
+    columns = 32
+    for i in range(count):
+        row, col = divmod(i, columns)
+        lon = -9.0 + col * 0.65
+        lat = 36.5 + row * 0.55
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "station": f"ST-{i:04d}",
+                "cluster": categories[i % len(categories)],
+                "value": round((i * 37) % 500 + (i % 7) * 0.5, 2),
+                "online": i % 3 != 0,
+            },
+            "geometry": {"type": "Point", "coordinates": [round(lon, 4), round(lat, 4)]},
+        })
+    return {"type": "FeatureCollection", "features": features}
+
+
 def write_shp_shx(points):
     """Return (shp_bytes, shx_bytes) for a point shapefile."""
     xs = [p[1] for p in points]
@@ -198,7 +289,7 @@ def write_dbf(points):
     fields = [(b"NAME", 24), (b"POP", 10)]
     record_len = 1 + sum(length for _, length in fields)
     header_len = 32 + 32 * len(fields) + 1
-    today = datetime.date.today()
+    today = datetime.date(2024, 1, 1)   # fixed, for reproducible fixtures
 
     out = struct.pack("<BBBBIHH20x", 0x03, today.year - 1900, today.month, today.day,
                       len(points), header_len, record_len)
@@ -215,13 +306,17 @@ def write_dbf(points):
 
 
 def build_shapefile_zip(path):
+    """Written with a fixed timestamp so regenerating does not churn the file."""
     shp, shx = write_shp_shx(SHP_POINTS)
     dbf = write_dbf(SHP_POINTS)
+    stamp = (2024, 1, 1, 0, 0, 0)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("german_cities.shp", shp)
-        z.writestr("german_cities.shx", shx)
-        z.writestr("german_cities.dbf", dbf)
-        z.writestr("german_cities.prj", PRJ)
+        for name, payload in (("german_cities.shp", shp), ("german_cities.shx", shx),
+                              ("german_cities.dbf", dbf), ("german_cities.prj", PRJ)):
+            info = zipfile.ZipInfo(name, date_time=stamp)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, payload)
 
 
 def build_big_geojson(path, target_mb=26):
@@ -268,7 +363,11 @@ def main():
     with open(out("not-geospatial.kml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0"?><kml><Placemark><name>unsupported</name></Placemark></kml>\n')
 
+    with open(out("large-points-640.geojson"), "w", encoding="utf-8") as f:
+        json.dump(build_large_points(), f, separators=(",", ":"))
+
     for name, payload in (("integrity-broken.geojson", BROKEN),
+                          ("attributes-mixed.geojson", MIXED_ATTRS),
                           ("integrity-swapped-axes.geojson", SWAPPED),
                           ("integrity-bng-27700.geojson", BNG)):
         with open(out(name), "w", encoding="utf-8") as f:
@@ -277,7 +376,8 @@ def main():
     for name in ("london-mixed.geojson", "uk-stations.csv", "german-cities-shapefile.zip",
                  "malformed.geojson", "not-geospatial.kml",
                  "integrity-broken.geojson", "integrity-swapped-axes.geojson",
-                 "integrity-bng-27700.geojson"):
+                 "integrity-bng-27700.geojson", "attributes-mixed.geojson",
+                 "large-points-640.geojson"):
         print(f"{name:34} {os.path.getsize(out(name)):>10,} bytes")
 
     if args.big:

@@ -135,8 +135,8 @@ export default {
       <li class="flex items-start gap-2.5">
         <span class="mt-px shrink-0 text-accent-500/70">${icon(p.icon, 'h-3.5 w-3.5', 1.5)}</span>
         <span class="min-w-0">
-          <span class="block text-[11px] font-medium text-slate-300">${p.label}</span>
-          <span class="block text-[10px] leading-snug text-slate-500">${p.blurb}</span>
+          <span class="block text-[14px] font-medium text-slate-300">${p.label}</span>
+          <span class="block text-[14px] leading-snug text-slate-500">${p.blurb}</span>
         </span>
       </li>`).join('');
 
@@ -145,13 +145,13 @@ export default {
   <div class="gl-landing-inner w-full max-w-[30rem]">
 
     <div class="text-center">
-      <div class="gl-landing-wordmark text-[30px]">${wordmark()}</div>
-      <p class="gl-landing-lede mx-auto mt-3 max-w-[27rem] text-[12.5px] leading-relaxed text-slate-400">
+      <div class="gl-landing-wordmark text-[34px]">${wordmark()}</div>
+      <p class="gl-landing-lede mx-auto mt-3 max-w-[27rem] text-[16px] leading-relaxed text-slate-400">
         See what your geodata is made of. Load vector or raster files to inspect their
         structure, validate geometry and CRS, explore spectral bands and run spatial
         analysis.
       </p>
-      <p class="gl-landing-sub mt-1.5 font-mono text-[9px] uppercase tracking-[0.22em] text-slate-600">
+      <p class="gl-landing-sub mt-1.5 font-mono text-[12px] uppercase tracking-[0.1em] text-slate-600">
         all in the browser · nothing leaves your machine
       </p>
     </div>
@@ -174,11 +174,11 @@ export default {
         </svg>
       </div>
 
-      <p class="mt-3 text-[13px] text-slate-200">
+      <p class="mt-3 text-[15px] text-slate-200">
         <span x-show="!busy">Drop a file here, or <span class="text-accent-300 underline decoration-accent-500/40 underline-offset-4">browse</span></span>
         <span x-show="busy" x-cloak x-text="status.message || 'Parsing…'"></span>
       </p>
-      <p class="mt-2 font-mono text-[9px] uppercase leading-relaxed tracking-[0.14em] text-slate-600">
+      <p class="mt-2 font-mono text-[12px] uppercase leading-relaxed tracking-[0.14em] text-slate-600">
         geojson · shapefile .zip · csv · geotiff
       </p>
 
@@ -194,8 +194,8 @@ export default {
       <div class="mt-4 flex items-start gap-2.5 border border-rose-500/40 bg-rose-500/[0.07] px-3.5 py-2.5">
         <span class="mt-px shrink-0 text-rose-300" x-html="$store.app.icons.alert"></span>
         <div class="min-w-0">
-          <p class="font-mono text-[9px] uppercase tracking-[0.18em] text-rose-300">could not load</p>
-          <p class="mt-1 text-[11px] leading-snug text-slate-300" x-text="status.message"></p>
+          <p class="font-mono text-[12px] uppercase tracking-[0.09em] text-rose-300">could not load</p>
+          <p class="mt-1 text-[14px] leading-snug text-slate-300" x-text="status.message"></p>
         </div>
       </div>
     </template>

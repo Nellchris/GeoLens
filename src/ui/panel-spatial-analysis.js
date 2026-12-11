@@ -502,7 +502,7 @@ export function template() {
 
   <!-- ══ operation ═════════════════════════════════════════════ -->
   <div class="gl-section-head border-b border-ink-600 px-4 py-1.5">
-    <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">operation</span>
+    <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">operation</span>
   </div>
 
   <div class="border-b border-ink-600 p-2">
@@ -511,13 +511,13 @@ export function template() {
 
         <!-- the group's own header, and why it is dark when it is -->
         <div class="mb-1 flex items-baseline gap-2 px-0.5">
-          <span class="font-mono text-[9px] uppercase tracking-[0.16em]"
+          <span class="font-mono text-[12px] uppercase tracking-[0.08em]"
                 :class="groupAvailability(group.id).ok ? 'text-slate-400' : 'text-slate-700'"
                 x-text="group.label"></span>
           <span class="h-px flex-1"
                 :class="groupAvailability(group.id).ok ? 'bg-ink-600' : 'bg-ink-700'"></span>
           <span x-show="!groupAvailability(group.id).ok"
-                class="font-mono text-[8px] uppercase tracking-[0.1em] text-slate-700"
+                class="font-mono text-[11px] uppercase tracking-[0.1em] text-slate-700"
                 x-text="groupAvailability(group.id).reason"></span>
         </div>
 
@@ -530,10 +530,10 @@ export function template() {
                 : (availability(operation.id).ok ? 'border-ink-600 bg-ink-800/60 hover:border-ink-500'
                                                  : 'border-ink-700 bg-ink-800/30 cursor-not-allowed')"
               class="flex w-full items-baseline gap-2 border px-2 py-1 text-left">
-        <span class="w-20 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em]"
+        <span class="w-20 shrink-0 font-mono text-[14px] uppercase tracking-[0.08em]"
               :class="op === operation.id ? 'text-accent-300' : (availability(operation.id).ok ? 'text-slate-300' : 'text-slate-700')"
               x-text="operation.label"></span>
-        <span class="min-w-0 flex-1 truncate text-[10px]"
+        <span class="min-w-0 flex-1 truncate text-[14px]"
               :class="availability(operation.id).ok ? 'text-slate-500' : 'text-slate-700'"
               x-text="availability(operation.id).ok ? operation.blurb : availability(operation.id).reason"></span>
       </button>
@@ -549,9 +549,9 @@ export function template() {
     <!-- buffer -->
     <div x-show="op === 'buffer'" class="space-y-2">
       <label class="block">
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">layer</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">layer</span>
         <select x-model="bufferLayerId"
-                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="l in vectors" :key="l.id">
             <option :value="l.id" x-text="l.name"></option>
           </template>
@@ -559,14 +559,14 @@ export function template() {
       </label>
       <div class="flex items-end gap-2">
         <label class="min-w-0 flex-1">
-          <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">distance</span>
+          <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">distance</span>
           <input type="number" x-model.number="bufferDistance" step="any"
-                 class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none" />
+                 class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none" />
         </label>
         <label class="w-24 shrink-0">
-          <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">units</span>
+          <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">units</span>
           <select x-model="bufferUnits"
-                  class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                  class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
             <template x-for="u in units" :key="u.key">
               <option :value="u.key" x-text="u.long"></option>
             </template>
@@ -574,7 +574,7 @@ export function template() {
         </label>
       </div>
       <button type="button" @click="runBuffer()" :disabled="busy"
-              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
         run buffer
       </button>
     </div>
@@ -582,25 +582,25 @@ export function template() {
     <!-- intersect -->
     <div x-show="op === 'intersect'" class="space-y-2">
       <div class="flex items-center gap-2">
-        <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[9px] font-semibold text-ink-900">A</span>
+        <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[12px] font-semibold text-ink-900">A</span>
         <select x-model="intersectAId"
-                class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="l in polygonLayers" :key="l.id">
             <option :value="l.id" x-text="l.name"></option>
           </template>
         </select>
       </div>
       <div class="flex items-center gap-2">
-        <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[9px] font-semibold text-ink-900">B</span>
+        <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[12px] font-semibold text-ink-900">B</span>
         <select x-model="intersectBId"
-                class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="l in polygonLayers" :key="l.id">
             <option :value="l.id" x-text="l.name"></option>
           </template>
         </select>
       </div>
       <button type="button" @click="runIntersect()" :disabled="busy"
-              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
         run intersect
       </button>
     </div>
@@ -608,16 +608,16 @@ export function template() {
     <!-- centroid -->
     <div x-show="op === 'centroid'" class="space-y-2">
       <label class="block">
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">layer</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">layer</span>
         <select x-model="centroidLayerId"
-                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="l in vectors" :key="l.id">
             <option :value="l.id" x-text="l.name"></option>
           </template>
         </select>
       </label>
       <button type="button" @click="runCentroid()" :disabled="busy"
-              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
         run centroid
       </button>
     </div>
@@ -627,17 +627,17 @@ export function template() {
       <div class="grid grid-cols-2 gap-px bg-ink-600">
         <button type="button" @click="distanceMode = 'map'; stopPicking()"
                 :class="distanceMode === 'map' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
-                class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">two points</button>
+                class="px-1 py-1.5 font-mono text-[14px] uppercase tracking-[0.1em]">two points</button>
         <button type="button" @click="distanceMode = 'layers'; stopPicking()"
                 :disabled="pointLayers.length < 2"
                 :class="distanceMode === 'layers' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (pointLayers.length >= 2 ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
-                class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">point layers</button>
+                class="px-1 py-1.5 font-mono text-[14px] uppercase tracking-[0.1em]">point layers</button>
       </div>
 
       <label class="flex items-center gap-2">
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">units</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">units</span>
         <select x-model="distanceUnits" @change="measurePicks()"
-                class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="u in units" :key="u.key">
             <option :value="u.key" x-text="u.long"></option>
           </template>
@@ -647,10 +647,10 @@ export function template() {
       <div x-show="distanceMode === 'map'" class="space-y-2">
         <button type="button" @click="picking ? stopPicking() : startPicking()"
                 :class="picking ? 'border-accent-500/60 bg-accent-500/10 text-accent-200' : 'border-ink-500 text-slate-300 hover:border-ink-400'"
-                class="w-full border px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                class="w-full border px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em]"
                 x-text="picking ? 'click two points on the map…' : 'pick two points'"></button>
         <template x-if="picks.length">
-          <div class="space-y-0.5 font-mono text-[10px] text-slate-400">
+          <div class="space-y-0.5 font-mono text-[14px] text-slate-400">
             <template x-for="(p, i) in picks" :key="i">
               <div class="flex gap-2">
                 <span class="text-slate-600" x-text="i === 0 ? 'from' : 'to'"></span>
@@ -664,25 +664,25 @@ export function template() {
 
       <div x-show="distanceMode === 'layers'" class="space-y-2">
         <div class="flex items-center gap-2">
-          <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[9px] font-semibold text-ink-900">A</span>
+          <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[12px] font-semibold text-ink-900">A</span>
           <select x-model="distanceAId"
-                  class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                  class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
             <template x-for="l in pointLayers" :key="l.id">
               <option :value="l.id" x-text="l.name"></option>
             </template>
           </select>
         </div>
         <div class="flex items-center gap-2">
-          <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[9px] font-semibold text-ink-900">B</span>
+          <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[12px] font-semibold text-ink-900">B</span>
           <select x-model="distanceBId"
-                  class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                  class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
             <template x-for="l in pointLayers" :key="l.id">
               <option :value="l.id" x-text="l.name"></option>
             </template>
           </select>
         </div>
         <button type="button" @click="runNearest()" :disabled="busy"
-                class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+                class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
           nearest neighbours
         </button>
       </div>
@@ -691,38 +691,38 @@ export function template() {
     <!-- zonal stats -->
     <div x-show="op === 'zonal'" class="space-y-2">
       <label class="block">
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">raster</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">raster</span>
         <select x-model="zonalRasterId" @change="zonalBand = defaultBandFor($event.target.value)"
-                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="l in rasters" :key="l.id">
             <option :value="l.id" x-text="l.name"></option>
           </template>
         </select>
       </label>
       <label class="block">
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">values</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">values</span>
         <select x-model="zonalBand"
-                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="s in zonalSources" :key="s.value">
             <option :value="s.value" x-text="s.label + '   ' + s.detail"></option>
           </template>
         </select>
       </label>
       <label class="block">
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">zones</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">zones</span>
         <select x-model="zonalVectorId"
-                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                class="mt-1 w-full border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
           <template x-for="l in polygonLayers" :key="l.id">
             <option :value="l.id" x-text="l.name"></option>
           </template>
         </select>
       </label>
-      <p class="font-mono text-[9px] leading-relaxed text-slate-600">
+      <p class="font-mono text-[12px] leading-relaxed text-slate-600">
         Point and line layers are not offered: a zone has to enclose pixels.
         Indices appear in the values list once they have been computed in the EO Explorer.
       </p>
       <button type="button" @click="runZonal()" :disabled="busy"
-              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
+              class="w-full border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-200 hover:bg-accent-500/20 disabled:cursor-not-allowed disabled:opacity-50">
         run zonal stats
       </button>
     </div>
@@ -734,7 +734,7 @@ export function template() {
       <div class="flex items-start gap-2">
         <span class="mt-[3px] h-1.5 w-1.5 shrink-0"
               :class="status.state === 'error' ? 'bg-rose-400' : (status.state === 'running' ? 'animate-pulse bg-amber-400' : 'bg-emerald-400')"></span>
-        <p class="font-mono text-[10px] leading-relaxed"
+        <p class="font-mono text-[14px] leading-relaxed"
            :class="status.state === 'error' ? 'text-rose-300' : 'text-slate-300'"
            x-text="status.message"></p>
       </div>
@@ -752,13 +752,13 @@ export function template() {
 
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500" x-text="current.label"></p>
-          <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50" x-text="outcome.headline"></p>
+          <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500" x-text="current.label"></p>
+          <p class="mt-1.5 font-mono text-[20px] leading-none tracking-tight text-slate-50" x-text="outcome.headline"></p>
         </div>
         <div class="flex shrink-0 items-start gap-3">
           <div class="text-right">
-            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">took</p>
-            <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50" x-text="outcome.elapsed + ' ms'"></p>
+            <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">took</p>
+            <p class="mt-1.5 font-mono text-[20px] leading-none tracking-tight text-slate-50" x-text="outcome.elapsed + ' ms'"></p>
           </div>
           <button type="button" @click="outcome = null; status = { state: 'idle', message: '' }"
                   title="Dismiss this result — any layer it made stays in the list"
@@ -770,10 +770,10 @@ export function template() {
         </div>
       </div>
 
-      <dl class="mt-2.5 grid grid-cols-[6rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[10px]">
+      <dl class="mt-2.5 grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[14px]">
         <template x-for="line in outcome.lines" :key="line[0]">
           <div class="contents">
-            <dt class="uppercase tracking-[0.12em] text-slate-600" x-text="line[0]"></dt>
+            <dt class="uppercase tracking-[0.07em] text-slate-600" x-text="line[0]"></dt>
             <dd class="break-words text-slate-300" x-text="line[1]"></dd>
           </div>
         </template>
@@ -782,14 +782,14 @@ export function template() {
       <template x-if="outcome.notes && outcome.notes.length">
         <div class="mt-2 space-y-1">
           <template x-for="(note, i) in outcome.notes" :key="i">
-            <p class="text-[10px] leading-relaxed text-slate-500" x-text="note"></p>
+            <p class="text-[14px] leading-relaxed text-slate-500" x-text="note"></p>
           </template>
         </div>
       </template>
 
       <template x-if="outcome.layerId">
         <button type="button" @click="showLayer(outcome.layerId)"
-                class="mt-2.5 border border-ink-500 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 hover:text-slate-200">
+                class="mt-2.5 border border-ink-500 px-1.5 py-0.5 font-mono text-[14px] text-slate-400 hover:text-slate-200">
           open in data explorer
         </button>
       </template>
@@ -799,12 +799,12 @@ export function template() {
   <!-- ══ measured distance ═════════════════════════════════════ -->
   <template x-if="op === 'distance' && distanceMode === 'map' && pairDistance !== null">
     <section class="border-b border-ink-600 px-4 py-3">
-      <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">distance</p>
-      <p class="mt-1.5 font-mono text-[22px] leading-none tracking-tight text-slate-50">
+      <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">distance</p>
+      <p class="mt-1.5 font-mono text-[24px] leading-none tracking-tight text-slate-50">
         <span x-text="num(pairDistance, 3)"></span>
-        <span class="text-[12px] text-slate-500" x-text="unitLabel"></span>
+        <span class="text-[14px] text-slate-500" x-text="unitLabel"></span>
       </p>
-      <p class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+      <p class="mt-1.5 font-mono text-[12px] leading-relaxed text-slate-600">
         Great-circle distance on a sphere — the figure a map measures, not a route.
       </p>
     </section>
@@ -814,12 +814,12 @@ export function template() {
   <template x-if="op === 'distance' && distanceMode === 'layers' && distanceRows.length">
     <section class="border-b border-ink-600">
       <div class="flex items-center gap-2 border-b border-ink-700 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">nearest</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">nearest</span>
         <span class="h-px flex-1 bg-ink-700"></span>
-        <span class="font-mono text-[9px] text-slate-600" x-text="distanceRows.length + ' rows'"></span>
+        <span class="font-mono text-[12px] text-slate-600" x-text="distanceRows.length + ' rows'"></span>
       </div>
       <div class="max-h-64 overflow-y-auto">
-        <table class="w-full border-collapse font-mono text-[10px]">
+        <table class="w-full border-collapse font-mono text-[14px]">
           <tbody>
             <template x-for="(row, i) in distanceRows" :key="i">
               <tr class="border-b border-ink-700/60">
@@ -839,14 +839,14 @@ export function template() {
   <template x-if="zonalRows.length && op === 'zonal'">
     <section class="border-b border-ink-600">
       <div class="flex items-center gap-2 border-b border-ink-700 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">zonal statistics</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">zonal statistics</span>
         <span class="h-px flex-1 bg-ink-700"></span>
-        <span class="font-mono text-[9px] text-slate-600" x-text="zonalNote ? zonalNote.source : ''"></span>
+        <span class="font-mono text-[12px] text-slate-600" x-text="zonalNote ? zonalNote.source : ''"></span>
       </div>
       <div class="max-h-72 overflow-y-auto">
-        <table class="w-full border-collapse font-mono text-[10px]">
+        <table class="w-full border-collapse font-mono text-[14px]">
           <thead class="sticky top-0 bg-ink-900/95">
-            <tr class="border-b border-ink-600 text-[9px] uppercase tracking-[0.1em] text-slate-600">
+            <tr class="border-b border-ink-600 text-[12px] uppercase tracking-[0.1em] text-slate-600">
               <th class="px-4 py-1 text-left font-normal">zone</th>
               <th class="px-1 py-1 text-right font-normal">mean</th>
               <th class="px-1 py-1 text-right font-normal">count</th>
@@ -870,7 +870,7 @@ export function template() {
         </table>
       </div>
       <template x-if="zonalNote">
-        <p class="px-4 py-2 font-mono text-[9px] leading-relaxed text-slate-600">
+        <p class="px-4 py-2 font-mono text-[12px] leading-relaxed text-slate-600">
           <span x-text="zonalNote.raster + ' · ' + zonalNote.source"></span> over
           <span x-text="zonalNote.zones"></span> —
           <span x-text="zonalNote.rule"></span>, nodata excluded.
@@ -881,7 +881,7 @@ export function template() {
   </template>
 
   <div class="flex-1"></div>
-  <p class="border-t border-ink-600 px-4 py-2 font-mono text-[9px] leading-relaxed text-slate-600">
+  <p class="border-t border-ink-600 px-4 py-2 font-mono text-[12px] leading-relaxed text-slate-600">
     Results are layers like any other: inspect them in the Data Explorer, check them in Integrity, export them.
   </p>
    </div>

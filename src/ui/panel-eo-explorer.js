@@ -21,10 +21,12 @@ import { formatBytes } from '../core/vector-loader.js';
 import { panelEmpty } from './parts.js';
 
 /** Channel slots for composite mode, in the order the eye expects them. */
+// Through custom properties, because a green that reads on a dark panel is
+// well under AA on a white one — see theme.css.
 const CHANNELS = [
-  { slot: 0, label: 'R', color: '#f87171' },
-  { slot: 1, label: 'G', color: '#4ade80' },
-  { slot: 2, label: 'B', color: '#60a5fa' },
+  { slot: 0, label: 'R', color: 'var(--gl-chan-r)' },
+  { slot: 1, label: 'G', color: 'var(--gl-chan-g)' },
+  { slot: 2, label: 'B', color: 'var(--gl-chan-b)' },
 ];
 
 /**
@@ -599,9 +601,9 @@ export function template() {
   <button type="button" x-show="$store.app.layers.length" @click="open.upload = !open.upload"
           :class="open.upload && 'is-open'"
           class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
-    <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">load raster</span>
+    <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">load raster</span>
     <span class="h-px flex-1 bg-ink-600"></span>
-    <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.upload ? '–' : '+'"></span>
+    <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.upload ? '–' : '+'"></span>
   </button>
 
   <section x-show="open.upload && $store.app.layers.length" class="px-4 py-3">
@@ -620,7 +622,7 @@ export function template() {
           <input type="file" class="hidden" multiple :accept="acceptList" @change="onPick($event)" />
         </label>
       </p>
-      <p class="font-mono text-[9px] leading-relaxed text-slate-600">
+      <p class="font-mono text-[12px] leading-relaxed text-slate-600">
         <span x-text="extensionHint"></span> · max <span x-text="maxLabel"></span>
       </p>
     </div>
@@ -636,13 +638,13 @@ export function template() {
     <div x-show="$store.app.uploadStatus.state === 'error'"
          class="mt-2 border-l-2 border-rose-500 bg-rose-500/[0.08] py-1.5 pl-2 pr-2">
       <div class="flex items-start justify-between gap-2">
-        <p class="text-[11px] font-medium leading-snug text-rose-200" x-text="$store.app.uploadStatus.message"></p>
+        <p class="text-[14px] font-medium leading-snug text-rose-200" x-text="$store.app.uploadStatus.message"></p>
         <button type="button" @click="$store.app.resetUploadStatus()"
-                class="shrink-0 font-mono text-[9px] uppercase tracking-[0.14em] text-rose-300/60 hover:text-rose-200">dismiss</button>
+                class="shrink-0 font-mono text-[12px] uppercase tracking-[0.08em] text-rose-300/60 hover:text-rose-200">dismiss</button>
       </div>
-      <p x-show="$store.app.uploadStatus.detail?.hint" class="mt-0.5 text-[10px] leading-relaxed text-rose-200/70"
+      <p x-show="$store.app.uploadStatus.detail?.hint" class="mt-0.5 text-[14px] leading-relaxed text-rose-200/70"
          x-text="$store.app.uploadStatus.detail?.hint"></p>
-      <p class="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-rose-300/50" x-text="$store.app.uploadStatus.errorCode"></p>
+      <p class="mt-1 font-mono text-[12px] uppercase tracking-[0.08em] text-rose-300/50" x-text="$store.app.uploadStatus.errorCode"></p>
     </div>
   </section>
 
@@ -660,8 +662,8 @@ export function template() {
     <template x-for="r in rasters" :key="r.id">
       <button type="button" @click="selectRaster(r.id)"
               :class="r.id === selectedLayerId ? 'border-accent-500/60 bg-accent-500/10 text-accent-200' : 'border-ink-500 text-slate-400 hover:text-slate-200'"
-              class="flex max-w-[11rem] items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px]">
-        <span x-show="sideOf(r.id)" class="shrink-0 bg-slate-200 px-1 text-[9px] font-semibold text-ink-900"
+              class="flex max-w-[11rem] items-center gap-1 border px-1.5 py-0.5 font-mono text-[14px]">
+        <span x-show="sideOf(r.id)" class="shrink-0 bg-slate-200 px-1 text-[12px] font-semibold text-ink-900"
               x-text="sideOf(r.id)"></span>
         <span class="truncate" x-text="r.name"></span>
       </button>
@@ -673,11 +675,11 @@ export function template() {
     <div>
       <button type="button" @click="open.compare = !open.compare"
               class="flex w-full items-center gap-2 border-t border-ink-600 bg-ink-900/40 px-4 py-1.5 hover:bg-ink-900/70">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">compare</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">compare</span>
         <span class="h-px flex-1 bg-ink-600"></span>
-        <span x-show="comparing" class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80"
+        <span x-show="comparing" class="font-mono text-[12px] uppercase tracking-[0.07em] text-accent-400"
               x-text="'swipe ' + splitPercent + '%'"></span>
-        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.compare ? '–' : '+'"></span>
+        <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.compare ? '–' : '+'"></span>
       </button>
 
       <div x-show="open.compare" x-transition.opacity class="border-t border-ink-700/60 px-4 py-3">
@@ -685,10 +687,10 @@ export function template() {
                 :class="comparing ? 'border-accent-500/60 bg-accent-500/10 text-accent-200'
                   : (canCompare ? 'border-ink-500 text-slate-300 hover:border-ink-400 hover:text-slate-100'
                                 : 'border-ink-700 text-slate-700 cursor-not-allowed')"
-                class="w-full border px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                class="w-full border px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em]"
                 x-text="comparing ? 'exit comparison' : 'swipe compare'"></button>
 
-        <p x-show="!canCompare && !comparing" class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+        <p x-show="!canCompare && !comparing" class="mt-1.5 font-mono text-[12px] leading-relaxed text-slate-600">
           Load a second raster to compare two dates of the same ground.
         </p>
 
@@ -699,10 +701,10 @@ export function template() {
                                         {key:'right', badge:'B', label:'right of divider', id: compare.rightId}]"
                         :key="side.key">
                 <div class="flex items-center gap-2">
-                  <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[9px] font-semibold text-ink-900"
+                  <span class="w-4 shrink-0 bg-slate-200 text-center font-mono text-[12px] font-semibold text-ink-900"
                         x-text="side.badge"></span>
                   <select @change="setSide(side.key, $event.target.value)"
-                          class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                          class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
                     <template x-for="r in rasters" :key="r.id">
                       <option :value="r.id" :selected="r.id === side.id" x-text="r.name"></option>
                     </template>
@@ -713,29 +715,29 @@ export function template() {
 
             <div class="mt-2 flex items-center gap-2">
               <button type="button" @click="swapSides()"
-                      class="border border-ink-500 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 hover:text-slate-200">
+                      class="border border-ink-500 px-1.5 py-0.5 font-mono text-[14px] text-slate-400 hover:text-slate-200">
                 swap sides
               </button>
               <button type="button" @click="setSplit(50)"
-                      class="border border-ink-500 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 hover:text-slate-200">
+                      class="border border-ink-500 px-1.5 py-0.5 font-mono text-[14px] text-slate-400 hover:text-slate-200">
                 centre
               </button>
             </div>
 
             <label class="mt-2.5 flex items-center gap-2">
-              <span class="w-10 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">swipe</span>
+              <span class="w-10 shrink-0 font-mono text-[12px] uppercase tracking-[0.1em] text-slate-600">swipe</span>
               <input type="range" min="0" max="100" step="0.5" :value="splitPercent"
                      @input="setSplit($event.target.value)"
                      class="h-1 min-w-0 flex-1 cursor-pointer" />
-              <span class="w-10 shrink-0 text-right font-mono text-[10px] tabular-nums text-slate-300"
+              <span class="w-10 shrink-0 text-right font-mono text-[14px] tabular-nums text-slate-300"
                     x-text="splitPercent + '%'"></span>
             </label>
 
-            <p x-show="!compareOverlaps" class="mt-2 border border-amber-500/40 bg-amber-500/5 px-2 py-1 font-mono text-[9px] leading-relaxed text-amber-300">
+            <p x-show="!compareOverlaps" class="mt-2 border border-amber-500/40 bg-amber-500/5 px-2 py-1 font-mono text-[12px] leading-relaxed text-amber-300">
               These two cover different ground — the swipe will show one, then the other, not the same place twice.
             </p>
 
-            <p class="mt-2 font-mono text-[9px] leading-relaxed text-slate-600">
+            <p class="mt-2 font-mono text-[12px] leading-relaxed text-slate-600">
               Each side keeps its own bands, index and stretch. Pick a side above, then set it below —
               NDVI against true colour is a fair comparison if that is what you meant.
             </p>
@@ -752,9 +754,9 @@ export function template() {
       <button type="button" @click="open.info = !open.info"
               :class="open.info && 'is-open'"
               class="gl-section-head flex w-full items-center gap-2 border-y border-ink-600 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">raster</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">raster</span>
         <span class="h-px flex-1 bg-ink-600"></span>
-        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.info ? '–' : '+'"></span>
+        <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.info ? '–' : '+'"></span>
       </button>
 
       <section x-show="open.info" class="gl-instrument-bleed relative border-b border-ink-600 px-4 py-3.5">
@@ -765,46 +767,46 @@ export function template() {
 
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">dimensions</p>
-            <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50"
+            <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">dimensions</p>
+            <p class="mt-1.5 font-mono text-[20px] leading-none tracking-tight text-slate-50"
                x-text="num(meta.width) + ' × ' + num(meta.height)"></p>
           </div>
           <div class="shrink-0 text-right">
-            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">bands</p>
-            <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50" x-text="meta.bandCount"></p>
+            <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">bands</p>
+            <p class="mt-1.5 font-mono text-[20px] leading-none tracking-tight text-slate-50" x-text="meta.bandCount"></p>
           </div>
         </div>
 
-        <dl class="mt-3 grid grid-cols-[4.75rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[10px]">
-          <dt class="uppercase tracking-[0.12em] text-slate-600">crs</dt>
+        <dl class="mt-3 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[14px]">
+          <dt class="uppercase tracking-[0.07em] text-slate-600">crs</dt>
           <dd :class="meta.crs === 'UNRESOLVED' ? 'text-amber-400' : 'text-slate-300'" x-text="meta.crs"></dd>
-          <dt class="uppercase tracking-[0.12em] text-slate-600">pixel</dt>
+          <dt class="uppercase tracking-[0.07em] text-slate-600">pixel</dt>
           <dd class="text-slate-300" x-text="pixelLabel"></dd>
-          <dt class="uppercase tracking-[0.12em] text-slate-600">type</dt>
+          <dt class="uppercase tracking-[0.07em] text-slate-600">type</dt>
           <dd class="text-slate-300">
             <span x-text="meta.dataType"></span>
             <span class="text-slate-600" x-text="meta.nodata !== null && meta.nodata !== undefined ? ' · nodata ' + meta.nodata : ' · no nodata'"></span>
           </dd>
           <template x-if="extentLabel">
-            <dt class="uppercase tracking-[0.12em] text-slate-600">extent x</dt>
+            <dt class="uppercase tracking-[0.07em] text-slate-600">extent x</dt>
           </template>
           <template x-if="extentLabel">
             <dd class="text-slate-300" x-text="extentLabel.x"></dd>
           </template>
           <template x-if="extentLabel">
-            <dt class="uppercase tracking-[0.12em] text-slate-600">extent y</dt>
+            <dt class="uppercase tracking-[0.07em] text-slate-600">extent y</dt>
           </template>
           <template x-if="extentLabel">
             <dd class="text-slate-300" x-text="extentLabel.y"></dd>
           </template>
-          <dt class="uppercase tracking-[0.12em] text-slate-600">source</dt>
+          <dt class="uppercase tracking-[0.07em] text-slate-600">source</dt>
           <dd class="truncate text-slate-300" x-text="meta.formatLabel + ' · ' + bytes(meta.fileSize)"></dd>
         </dl>
 
-        <p x-show="meta.bboxApproximate" class="mt-2 font-mono text-[9px] leading-relaxed text-amber-400/80">
+        <p x-show="meta.bboxApproximate" class="mt-2 font-mono text-[12px] leading-relaxed text-amber-400/80">
           Placed from reprojected corners — a projected grid is not axis-aligned in lon/lat, so the fit is approximate.
         </p>
-        <p x-show="meta.downsampled" class="mt-2 font-mono text-[9px] leading-relaxed text-amber-400/80">
+        <p x-show="meta.downsampled" class="mt-2 font-mono text-[12px] leading-relaxed text-amber-400/80">
           Preview at <span x-text="num(meta.width) + '×' + num(meta.height)"></span>,
           downsampled from <span x-text="num(meta.sourceWidth) + '×' + num(meta.sourceHeight)"></span>.
         </p>
@@ -812,13 +814,13 @@ export function template() {
         <!-- per-band readout -->
         <div class="mt-3">
           <div class="flex items-center gap-2 pb-1">
-            <span class="font-mono text-[9px] uppercase tracking-[0.18em] text-slate-600">band statistics</span>
+            <span class="font-mono text-[12px] uppercase tracking-[0.09em] text-slate-600">band statistics</span>
             <span class="h-px flex-1 bg-ink-600"></span>
-            <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-700">min · max · mean</span>
+            <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-500">min · max · mean</span>
           </div>
           <ul class="divide-y divide-ink-700/70 border-y border-ink-700/70">
             <template x-for="b in bands" :key="b.index">
-              <li class="flex items-baseline gap-2 py-[3px] font-mono text-[10px]"
+              <li class="flex items-baseline gap-2 py-[3px] font-mono text-[14px]"
                   :class="activeChannels.some(c => c.bandIndex === b.index) ? 'text-slate-200' : 'text-slate-500'">
                 <span class="w-6 shrink-0" :class="activeChannels.some(c => c.bandIndex === b.index) ? 'text-accent-400' : 'text-slate-600'"
                       x-text="'B' + (b.index + 1)"></span>
@@ -828,7 +830,7 @@ export function template() {
               </li>
             </template>
           </ul>
-          <p class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+          <p class="mt-1.5 font-mono text-[12px] leading-relaxed text-slate-600">
             From every <span x-text="bands[0]?.stride"></span><span x-text="bands[0]?.stride === 1 ? ' pixel' : 'th pixel'"></span>
             (<span x-text="num(bands[0]?.sampled)"></span> samples), nodata excluded.
           </p>
@@ -836,20 +838,20 @@ export function template() {
 
         <div x-show="(meta.warnings || []).length" class="mt-2 space-y-0.5">
           <template x-for="w in (meta.warnings || [])" :key="w">
-            <p class="border-l-2 border-amber-500/60 py-0.5 pl-2 text-[10px] leading-snug text-amber-300/80" x-text="w"></p>
+            <p class="border-l-2 border-amber-500/60 py-0.5 pl-2 text-[14px] leading-snug text-amber-300/80" x-text="w"></p>
           </template>
         </div>
 
         <div class="mt-3 flex gap-1.5">
           <button type="button" @click="zoomTo()"
-                  class="border border-ink-500 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-300 hover:bg-ink-700">zoom to</button>
+                  class="border border-ink-500 px-2 py-0.5 font-mono text-[14px] uppercase tracking-[0.08em] text-slate-300 hover:bg-ink-700">zoom to</button>
           <button type="button" @click="toggleVisibility()"
-                  class="border border-ink-500 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                  class="border border-ink-500 px-2 py-0.5 font-mono text-[14px] uppercase tracking-[0.08em]"
                   :class="layer.visible ? 'text-slate-300 hover:bg-ink-700' : 'border-ink-600 text-slate-600'"
                   x-text="layer.visible ? 'visible' : 'hidden'"></button>
           <span class="flex-1"></span>
           <button type="button" @click="remove()"
-                  class="border border-ink-600 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-600 hover:border-rose-500/50 hover:text-rose-300">remove</button>
+                  class="border border-ink-600 px-2 py-0.5 font-mono text-[14px] uppercase tracking-[0.08em] text-slate-600 hover:border-rose-500/50 hover:text-rose-300">remove</button>
         </div>
       </section>
 
@@ -857,37 +859,37 @@ export function template() {
       <button type="button" @click="open.channels = !open.channels"
               :class="open.channels && 'is-open'"
               class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">channels</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">channels</span>
         <span class="h-px flex-1 bg-ink-600"></span>
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80"
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-accent-400"
               x-text="isIndex ? (indexDef ? indexDef.name : 'index')
                     : isRgb ? 'rgb ' + render.bands.map(b => b + 1).join('·')
                     : 'band ' + ((render.band ?? 0) + 1)"></span>
-        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.channels ? '–' : '+'"></span>
+        <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.channels ? '–' : '+'"></span>
       </button>
 
       <section x-show="open.channels" class="border-b border-ink-600 px-4 py-3">
         <div class="grid grid-cols-3 gap-px bg-ink-600">
           <button type="button" @click="setMode('single')"
                   :class="(!isRgb && !isIndex) ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
-                  class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">single</button>
+                  class="px-1 py-1.5 font-mono text-[14px] uppercase tracking-[0.1em]">single</button>
           <button type="button" @click="setMode('rgb')" :disabled="!canComposite"
                   :class="isRgb ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (canComposite ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
-                  class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">rgb</button>
+                  class="px-1 py-1.5 font-mono text-[14px] uppercase tracking-[0.1em]">rgb</button>
           <button type="button" @click="setMode('index')" :disabled="!canIndex"
                   :title="canIndex ? 'Spectral index' : 'Needs at least 4 bands'"
                   :class="isIndex ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (canIndex ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
-                  class="px-1 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">index</button>
+                  class="px-1 py-1.5 font-mono text-[14px] uppercase tracking-[0.1em]">index</button>
         </div>
 
         <!-- single band: a row of channel switches -->
         <div x-show="!isRgb && !isIndex" class="mt-3">
-          <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">band</p>
+          <p class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">band</p>
           <div class="mt-1 flex flex-wrap gap-px bg-ink-600">
             <template x-for="b in bands" :key="b.index">
               <button type="button" @click="setBand(b.index)"
                       :class="(render.band ?? 0) === b.index ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
-                      class="relative min-w-[2.6rem] px-2 py-1.5 font-mono text-[10px]">
+                      class="relative min-w-[2.6rem] px-2 py-1.5 font-mono text-[14px]">
                 <span x-text="'B' + (b.index + 1)"></span>
                 <span class="absolute inset-x-0 bottom-0 h-[2px]"
                       :class="(render.band ?? 0) === b.index ? 'bg-accent-500' : 'bg-transparent'"></span>
@@ -895,12 +897,12 @@ export function template() {
             </template>
           </div>
 
-          <p class="mt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">colour ramp</p>
+          <p class="mt-3 font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">colour ramp</p>
           <div class="mt-1 flex gap-px bg-ink-600">
             <template x-for="r in ramps" :key="r">
               <button type="button" @click="setRamp(r)"
                       :class="(render.ramp || 'gray') === r ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
-                      class="flex-1 px-1 py-1 font-mono text-[9px] uppercase tracking-[0.1em]">
+                      class="flex-1 px-1 py-1 font-mono text-[12px] uppercase tracking-[0.1em]">
                 <span x-text="r"></span>
                 <span class="mt-1 block h-1 w-full"
                       :style="r === 'gray' ? 'background:linear-gradient(90deg,#000,#fff)'
@@ -916,10 +918,10 @@ export function template() {
         <div x-show="isRgb" class="mt-3 space-y-1">
           <template x-for="c in channels" :key="c.slot">
             <div class="flex items-center gap-2">
-              <span class="w-4 shrink-0 text-center font-mono text-[11px] font-semibold" :style="'color:' + c.color" x-text="c.label"></span>
+              <span class="w-4 shrink-0 text-center font-mono text-[14px] font-semibold" :style="'color:' + c.color" x-text="c.label"></span>
               <span class="h-3 w-[2px] shrink-0" :style="'background:' + c.color"></span>
               <select @change="setChannel(c.slot, $event.target.value)"
-                      class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                      class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
                 <template x-for="b in bands" :key="b.index">
                   <option :value="b.index" :selected="(render.bands || [])[c.slot] === b.index"
                           x-text="'Band ' + (b.index + 1) + '   ' + val(b.min) + ' – ' + val(b.max)"></option>
@@ -929,18 +931,18 @@ export function template() {
           </template>
 
           <div x-show="presets.length" class="pt-2">
-            <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">suggested composites</p>
+            <p class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">suggested composites</p>
             <div class="mt-1 flex flex-wrap gap-1">
               <template x-for="p in presets" :key="p.name">
                 <button type="button" @click="applyPreset(p)" :title="p.note"
                         :class="presetActive(p) ? 'border-accent-500/60 bg-accent-500/10 text-accent-200' : 'border-ink-500 text-slate-400 hover:text-slate-200'"
-                        class="border px-1.5 py-0.5 font-mono text-[10px]">
+                        class="border px-1.5 py-0.5 font-mono text-[14px]">
                   <span x-text="p.name"></span>
                   <span class="text-slate-600" x-text="' (' + p.bands.join(',') + ')'"></span>
                 </button>
               </template>
             </div>
-            <p class="mt-1 font-mono text-[9px] leading-relaxed text-slate-600">
+            <p class="mt-1 font-mono text-[12px] leading-relaxed text-slate-600">
               Suggestions only — band assignments assume Sentinel-2 / Landsat order, and the file does not say.
             </p>
           </div>
@@ -949,8 +951,8 @@ export function template() {
         <!-- spectral index: pick the index, then say which band is which -->
         <div x-show="isIndex || indexBusy" class="mt-3">
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">index</p>
-            <p x-show="indexBusy" class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400">computing</p>
+            <p class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">index</p>
+            <p x-show="indexBusy" class="font-mono text-[12px] uppercase tracking-[0.07em] text-accent-400">computing</p>
           </div>
           <div x-show="indexBusy" class="gl-working mt-1 h-px bg-ink-600"></div>
           <div class="mt-1 space-y-px">
@@ -962,13 +964,13 @@ export function template() {
                         ? 'border-accent-500/60 bg-accent-500/10'
                         : (opt.available ? 'border-ink-600 bg-ink-800/60 hover:border-ink-500' : 'border-ink-700 bg-ink-800/30 cursor-not-allowed')"
                       class="flex w-full items-baseline gap-2 border px-1.5 py-1 text-left">
-                <span class="w-10 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em]"
+                <span class="w-10 shrink-0 font-mono text-[14px] uppercase tracking-[0.08em]"
                       :class="render.index === opt.id && isIndex ? 'text-accent-300' : (opt.available ? 'text-slate-300' : 'text-slate-700')"
                       x-text="opt.name"></span>
-                <span class="min-w-0 flex-1 truncate font-mono text-[9px]"
+                <span class="min-w-0 flex-1 truncate font-mono text-[12px]"
                       :class="opt.available ? 'text-slate-500' : 'text-slate-700'"
                       x-text="opt.formula"></span>
-                <span x-show="!opt.available" class="shrink-0 font-mono text-[9px] text-slate-700"
+                <span x-show="!opt.available" class="shrink-0 font-mono text-[12px] text-slate-700"
                       x-text="'needs ' + opt.minBands + 'b'"></span>
               </button>
             </template>
@@ -976,13 +978,13 @@ export function template() {
 
           <template x-if="indexDef">
             <div class="mt-3">
-              <p class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">band roles</p>
+              <p class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">band roles</p>
               <div class="mt-1 space-y-1">
                 <template x-for="(role, i) in indexDef.roles" :key="role.key">
                   <div class="flex items-center gap-2">
-                    <span class="w-10 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-slate-400" x-text="role.label"></span>
+                    <span class="w-10 shrink-0 font-mono text-[14px] uppercase tracking-[0.08em] text-slate-400" x-text="role.label"></span>
                     <select @change="setIndexRole(i, $event.target.value)"
-                            class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                            class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
                       <template x-for="b in bands" :key="b.index">
                         <option :value="b.index + 1" :selected="indexRoleBands[i] === b.index + 1"
                                 x-text="'Band ' + (b.index + 1) + '   ' + val(b.min) + ' – ' + val(b.max)"></option>
@@ -991,7 +993,7 @@ export function template() {
                   </div>
                 </template>
               </div>
-              <p class="mt-1 font-mono text-[9px] leading-relaxed text-slate-600">
+              <p class="mt-1 font-mono text-[12px] leading-relaxed text-slate-600">
                 Defaults follow the usual band order. Point a role at another band if your sensor differs —
                 the arithmetic cannot tell.
               </p>
@@ -1010,19 +1012,19 @@ export function template() {
 
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500" x-text="indexDef.title"></p>
-              <p class="mt-1.5 font-mono text-[19px] leading-none tracking-tight text-slate-50" x-text="indexDef.name"></p>
+              <p class="font-mono text-[22px] leading-none tracking-tight text-slate-50" x-text="indexDef.name"></p>
+              <p class="mt-1.5 text-[12px] leading-snug text-slate-500" x-text="indexDef.title"></p>
             </div>
             <div class="shrink-0 text-right">
-              <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">mean</p>
-              <p class="mt-1.5 font-mono text-[19px] leading-none tracking-tight text-slate-50" x-text="indexStats.mean.toFixed(3)"></p>
+              <p class="font-mono text-[22px] leading-none tracking-tight text-slate-50" x-text="indexStats.mean.toFixed(3)"></p>
+              <p class="mt-1.5 font-mono text-[12px] uppercase tracking-[0.07em] text-slate-500">mean</p>
             </div>
           </div>
 
-          <p class="mt-2 font-mono text-[10px] text-slate-400" x-text="indexDef.formula"></p>
+          <p class="mt-2 font-mono text-[14px] text-slate-400" x-text="indexDef.formula"></p>
 
-          <dl class="mt-2.5 grid grid-cols-[4.75rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[10px]">
-            <dt class="uppercase tracking-[0.12em] text-slate-600">bands</dt>
+          <dl class="mt-2.5 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[14px]">
+            <dt class="uppercase tracking-[0.07em] text-slate-600">bands</dt>
             <dd class="text-slate-300">
               <template x-for="(role, i) in indexDef.roles" :key="role.key">
                 <span class="mr-2">
@@ -1030,11 +1032,11 @@ export function template() {
                 </span>
               </template>
             </dd>
-            <dt class="uppercase tracking-[0.12em] text-slate-600">range</dt>
+            <dt class="uppercase tracking-[0.07em] text-slate-600">range</dt>
             <dd class="text-slate-300" x-text="indexStats.min.toFixed(3) + ' … ' + indexStats.max.toFixed(3)"></dd>
-            <dt class="uppercase tracking-[0.12em] text-slate-600">valid px</dt>
+            <dt class="uppercase tracking-[0.07em] text-slate-600">valid px</dt>
             <dd class="text-slate-300" x-text="num(indexStats.validCount)"></dd>
-            <dt class="uppercase tracking-[0.12em] text-slate-600">no value</dt>
+            <dt class="uppercase tracking-[0.07em] text-slate-600">no value</dt>
             <dd :class="indexStats.invalidCount ? 'text-amber-400' : 'text-slate-500'">
               <span x-text="num(indexStats.invalidCount)"></span>
               <span class="text-slate-600"> nodata or ÷0 — drawn transparent</span>
@@ -1044,16 +1046,16 @@ export function template() {
           <!-- legend -->
           <div class="mt-3">
             <div class="h-2.5 w-full ring-1 ring-ink-600" :style="'background:' + indexGradient"></div>
-            <div class="mt-1 flex items-baseline justify-between font-mono text-[9px] text-slate-500">
+            <div class="mt-1 flex items-baseline justify-between font-mono text-[12px] text-slate-500">
               <span x-text="Number(indexRange.min).toFixed(2)"></span>
               <span class="text-slate-600" x-text="'display range · ' + stretchLabel"></span>
               <span x-text="Number(indexRange.max).toFixed(2)"></span>
             </div>
-            <p class="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+            <p class="mt-1.5 text-[14px] leading-relaxed text-slate-500">
               <span class="font-mono text-slate-400" x-text="'mean ' + indexStats.mean.toFixed(3)"></span>
               <span x-text="' — ' + indexReading + '.'"></span>
             </p>
-            <p class="mt-0.5 text-[10px] leading-relaxed text-slate-600" x-text="indexDef.reads"></p>
+            <p class="mt-0.5 text-[14px] leading-relaxed text-slate-600" x-text="indexDef.reads"></p>
           </div>
         </section>
       </template>
@@ -1062,20 +1064,20 @@ export function template() {
       <button type="button" @click="open.stretch = !open.stretch"
               :class="open.stretch && 'is-open'"
               class="gl-group gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">stretch</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">stretch</span>
         <span class="h-px flex-1 bg-ink-600"></span>
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-400/80" x-text="stretchLabel"></span>
-        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.stretch ? '–' : '+'"></span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-accent-400" x-text="stretchLabel"></span>
+        <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.stretch ? '–' : '+'"></span>
       </button>
 
       <section x-show="open.stretch" class="gl-group border-b border-ink-600 px-4 py-3">
         <div class="flex gap-1.5">
           <button type="button" @click="autoStretch()"
-                  class="flex-1 border border-accent-500/50 bg-accent-500/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20">
+                  class="flex-1 border border-accent-500/50 bg-accent-500/10 px-2 py-1 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-200 hover:bg-accent-500/20">
             auto-stretch 2–98%
           </button>
           <button type="button" @click="fullRange()"
-                  class="border border-ink-500 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-300 hover:bg-ink-700">
+                  class="border border-ink-500 px-2 py-1 font-mono text-[14px] uppercase tracking-[0.08em] text-slate-300 hover:bg-ink-700">
             full range
           </button>
         </div>
@@ -1084,29 +1086,29 @@ export function template() {
         <template x-if="isIndex && indexStats">
           <div class="mt-3">
             <div class="flex items-baseline gap-2">
-              <span class="font-mono text-[10px] font-semibold text-accent-300" x-text="indexDef.name"></span>
+              <span class="font-mono text-[14px] font-semibold text-accent-300" x-text="indexDef.name"></span>
               <span class="h-px flex-1 bg-ink-700"></span>
-              <span class="font-mono text-[9px] text-slate-500"
+              <span class="font-mono text-[12px] text-slate-500"
                     x-text="'data ' + indexStats.min.toFixed(3) + ' – ' + indexStats.max.toFixed(3)"></span>
             </div>
 
             <label class="mt-1 flex items-center gap-2">
-              <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">min</span>
+              <span class="w-6 shrink-0 font-mono text-[12px] uppercase tracking-[0.1em] text-slate-600">min</span>
               <input type="range" :min="indexStats.min" :max="indexStats.max" :step="indexStep()"
                      :value="indexRange.min" @input="setIndexStretch('min', $event.target.value)"
                      class="h-1 min-w-0 flex-1 cursor-pointer" />
-              <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="Number(indexRange.min).toFixed(3)"></span>
+              <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-300" x-text="Number(indexRange.min).toFixed(3)"></span>
             </label>
 
             <label class="mt-0.5 flex items-center gap-2">
-              <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">max</span>
+              <span class="w-6 shrink-0 font-mono text-[12px] uppercase tracking-[0.1em] text-slate-600">max</span>
               <input type="range" :min="indexStats.min" :max="indexStats.max" :step="indexStep()"
                      :value="indexRange.max" @input="setIndexStretch('max', $event.target.value)"
                      class="h-1 min-w-0 flex-1 cursor-pointer" />
-              <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="Number(indexRange.max).toFixed(3)"></span>
+              <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-300" x-text="Number(indexRange.max).toFixed(3)"></span>
             </label>
 
-            <p class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+            <p class="mt-1.5 font-mono text-[12px] leading-relaxed text-slate-600">
               Narrow the range to spend the whole ramp on the values you care about —
               clipping NDVI to 0 … 0.8 pulls apart the vegetated end.
             </p>
@@ -1117,45 +1119,45 @@ export function template() {
           <template x-for="c in activeChannels" :key="c.slot">
             <div>
               <div class="flex items-baseline gap-2">
-                <span class="font-mono text-[10px] font-semibold" :style="'color:' + c.color" x-text="c.label"></span>
-                <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600" x-text="'band ' + (c.bandIndex + 1)"></span>
+                <span class="font-mono text-[14px] font-semibold" :style="'color:' + c.color" x-text="c.label"></span>
+                <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600" x-text="'band ' + (c.bandIndex + 1)"></span>
                 <span class="h-px flex-1 bg-ink-700"></span>
-                <span class="font-mono text-[9px] text-slate-500"
+                <span class="font-mono text-[12px] text-slate-500"
                       x-text="'data ' + val(bandOf(c.bandIndex).min) + ' – ' + val(bandOf(c.bandIndex).max)"></span>
               </div>
 
               <label class="mt-1 flex items-center gap-2">
-                <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">min</span>
+                <span class="w-6 shrink-0 font-mono text-[12px] uppercase tracking-[0.1em] text-slate-600">min</span>
                 <input type="range"
                        :min="bandOf(c.bandIndex).min" :max="bandOf(c.bandIndex).max" :step="step(c.bandIndex)"
                        :value="stretchFor(c.bandIndex).min"
                        @input="setStretch(c.bandIndex, 'min', $event.target.value)"
                        class="h-1 min-w-0 flex-1 cursor-pointer" />
-                <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="val(stretchFor(c.bandIndex).min)"></span>
+                <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-300" x-text="val(stretchFor(c.bandIndex).min)"></span>
               </label>
 
               <label class="mt-0.5 flex items-center gap-2">
-                <span class="w-6 shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600">max</span>
+                <span class="w-6 shrink-0 font-mono text-[12px] uppercase tracking-[0.1em] text-slate-600">max</span>
                 <input type="range"
                        :min="bandOf(c.bandIndex).min" :max="bandOf(c.bandIndex).max" :step="step(c.bandIndex)"
                        :value="stretchFor(c.bandIndex).max"
                        @input="setStretch(c.bandIndex, 'max', $event.target.value)"
                        class="h-1 min-w-0 flex-1 cursor-pointer" />
-                <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-300" x-text="val(stretchFor(c.bandIndex).max)"></span>
+                <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-300" x-text="val(stretchFor(c.bandIndex).max)"></span>
               </label>
             </div>
           </template>
         </div>
 
         <label class="mt-3 flex items-center gap-2 border-t border-ink-700 pt-2">
-          <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">opacity</span>
+          <span class="w-[4.75rem] shrink-0 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-600">opacity</span>
           <input type="range" min="0" max="1" step="0.05" :value="render.opacity ?? 1"
                  @input="setOpacity($event.target.value)"
                  class="h-1 min-w-0 flex-1 cursor-pointer" />
-          <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400" x-text="Number(render.opacity ?? 1).toFixed(2)"></span>
+          <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-400" x-text="Number(render.opacity ?? 1).toFixed(2)"></span>
         </label>
 
-        <p class="mt-2 font-mono text-[9px] leading-relaxed text-slate-600">
+        <p class="mt-2 font-mono text-[12px] leading-relaxed text-slate-600">
           Display scaling only — the values themselves are untouched.
           <span x-show="isIndex && indexDef && indexDef.ramp === 'ndvi'">
             NDVI keeps white pinned to zero whatever the range, so the sign of a pixel stays readable.

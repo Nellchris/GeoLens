@@ -93,7 +93,7 @@ export default {
           return { glyph: '▲', cls: 'text-amber-400',
             title: `${report.counts.warning} warning${report.counts.warning === 1 ? '' : 's'} — see Integrity` };
         }
-        return { glyph: '○', cls: 'text-emerald-400/80', title: 'No geometry or CRS issues found' };
+        return { glyph: '○', cls: 'text-emerald-400', title: 'No geometry or CRS issues found' };
       },
 
       /** What the row's swatch should be for a vector layer. */
@@ -156,17 +156,17 @@ export default {
 <section x-data="layerList" x-show="count" class="shrink-0 border-b border-ink-600">
   <div class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
     <span class="gl-label">layers</span>
-    <span class="font-mono text-[9px] tabular-nums text-slate-600" x-text="count"></span>
+    <span class="font-mono text-[12px] tabular-nums text-slate-600" x-text="count"></span>
     <span class="h-px flex-1 bg-ink-600"></span>
 
     <!-- Add, not "upload": nothing is being sent anywhere. -->
     <button type="button" @click="add()" title="Add a layer from a file"
-            class="flex items-center gap-1 border border-accent-500/45 bg-accent-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent-300 transition-colors hover:border-accent-500 hover:bg-accent-500/20">
-      <span class="text-[11px] leading-none">+</span> add layer
+            class="flex items-center gap-1 border border-accent-500/45 bg-accent-500/10 px-1.5 py-0.5 font-mono text-[12px] uppercase tracking-[0.07em] text-accent-300 transition-colors hover:border-accent-500 hover:bg-accent-500/20">
+      <span class="text-[14px] leading-none">+</span> add layer
     </button>
 
     <button type="button" x-show="count > 1" @click="zoomToAll()" title="Fit every layer in view"
-            class="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500 hover:text-accent-300">
+            class="font-mono text-[12px] uppercase tracking-[0.08em] text-slate-500 hover:text-accent-300">
       zoom all
     </button>
 
@@ -174,7 +174,7 @@ export default {
     <button type="button" @click="confirmingClear ? clearAll() : (confirmingClear = true)"
             @mouseleave="confirmingClear = false"
             :title="confirmingClear ? 'Click again to remove every layer' : 'Remove every layer'"
-            class="font-mono text-[9px] uppercase tracking-[0.14em] transition-colors"
+            class="font-mono text-[12px] uppercase tracking-[0.08em] transition-colors"
             :class="confirmingClear ? 'text-rose-300' : 'text-slate-600 hover:text-rose-300'"
             x-text="confirmingClear ? 'sure?' : 'clear'"></button>
 
@@ -215,18 +215,18 @@ export default {
 
           <button type="button" @click="select(l.id)" class="min-w-0 flex-1 py-0.5 text-left">
             <span class="flex items-center gap-1.5">
-              <span class="min-w-0 truncate text-[11px] font-medium transition-colors"
-                    :class="l.id === selectedId ? 'text-slate-50' : 'text-slate-300'"
+              <span class="min-w-0 truncate text-[14px] font-medium transition-colors"
+                    :class="l.id === selectedId ? 'text-slate-50' : 'text-slate-200'"
                     x-text="l.name"></span>
-              <span class="shrink-0 border px-1 font-mono text-[8px] uppercase leading-[1.5] tracking-[0.1em]"
+              <span class="shrink-0 border px-1 font-mono text-[11px] uppercase leading-[1.5] tracking-[0.1em]"
                     :class="l.type === 'raster'
                       ? 'border-gold-500/40 text-gold-400/90'
                       : 'border-ink-500 text-slate-500'"
                     x-text="l.type === 'raster' ? 'raster' : 'vector'"></span>
-              <span class="shrink-0 font-mono text-[9px] leading-none" :class="health(l).cls"
+              <span class="shrink-0 font-mono text-[12px] leading-none" :class="health(l).cls"
                     :title="health(l).title" x-text="health(l).glyph"></span>
             </span>
-            <span class="mt-0.5 block truncate font-mono text-[9px] tabular-nums text-slate-600">
+            <span class="mt-0.5 block truncate font-mono text-[12px] tabular-nums text-slate-600">
               <template x-if="l.type === 'raster'">
                 <span>
                   <span x-text="l.metadata.width + '×' + l.metadata.height"></span> ·

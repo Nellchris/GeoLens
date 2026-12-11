@@ -120,7 +120,7 @@ export function createAppState() {
     /** Widened sidebar, for reading the attribute table. */
     panelWide: false,
     /** Sidebar width in pixels; the drag handle writes here. */
-    sidebarWidth: 372,
+    sidebarWidth: 416,
     /** Collapsed to a rail of panel marks, to give the map the room. */
     sidebarCollapsed: false,
     /** 'dark' or 'light'. The basemap is chosen separately. */
@@ -382,7 +382,7 @@ export function createAppState() {
      * toggle — one width, one source of truth.
      */
     setSidebarWidth(px) {
-      const width = Math.round(Math.min(960, Math.max(300, px)));
+      const width = Math.round(Math.min(1000, Math.max(340, px)));
       this.sidebarWidth = width;
       this.panelWide = width >= 620;
     },
@@ -452,7 +452,22 @@ export function createAppState() {
       const next = theme === 'light' ? 'light' : 'dark';
       this.theme = next;
       if (typeof document !== 'undefined') {
-        document.documentElement.classList.toggle('theme-light', next === 'light');
+        const root = document.documentElement;
+        /*
+         * Suppress transitions across the switch.
+         *
+         * Hundreds of elements carry transition-colors, and flipping the
+         * custom properties starts a transition on every one of them at
+         * once. Caught mid-flight they can be left stranded — a sidebar
+         * still dark under light-theme text, which is not a colour anyone
+         * chose. A theme flip should be instant anyway.
+         */
+        root.classList.add('gl-theme-switching');
+        root.classList.toggle('theme-light', next === 'light');
+        void root.offsetWidth;   // force the suppression to take effect first
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          root.classList.remove('gl-theme-switching');
+        }));
       }
       try { localStorage.setItem('geolens.theme', next); } catch (err) { /* private mode */ }
     },

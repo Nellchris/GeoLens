@@ -31,10 +31,10 @@
   --gl-text-100: 228 235 242;
   --gl-text-200: 207 217 228;  /* body */
   --gl-text-300: 176 189 204;
-  --gl-text-400: 139 154 171;  /* secondary */
-  --gl-text-500: 107 123 141;  /* muted */
-  --gl-text-600: 78 93 110;    /* micro-labels */
-  --gl-text-700: 57 70 85;     /* disabled */
+  --gl-text-400: 152 167 184;  /*  8.4:1 — secondary */
+  --gl-text-500: 136 151 168;  /*  6.7:1 — muted */
+  --gl-text-600: 120 135 153;  /*  5.2:1 — micro-labels, still AA */
+  --gl-text-700: 96 110 127;   /*  3.4:1 — disabled only */
   --gl-text-800: 40 51 63;
   --gl-text-900: 26 34 44;
 
@@ -68,6 +68,11 @@
   --gl-derived-500: 198 85 191;
 
   /* Hex aliases for the map renderer, which draws outside the DOM. */
+  /* Composite channel keys. */
+  --gl-chan-r: #f87171;
+  --gl-chan-g: #4ade80;
+  --gl-chan-b: #60a5fa;
+
   --gl-hex-accent: #1acfb9;
   --gl-hex-gold: #e8b451;
   --gl-hex-derived: #dd6fd6;
@@ -75,6 +80,23 @@
 
   /* Always dark: shadows are cast light, not painted in the page colour. */
   --gl-shade: 4 7 12;
+
+  /* Type scale. 14px is the floor for anything a person reads; the two
+     sizes below it are for badges and captions that sit beside something
+     they annotate, never alone. */
+  --gl-text-2xs: 11px;   /* type badges, availability chips */
+  --gl-text-xs:  12px;   /* captions, micro-labels */
+  --gl-text-sm:  13px;   /* section headers */
+  --gl-text-md:  14px;   /* body: labels, controls, table cells */
+  --gl-text-lg:  16px;   /* landing copy, emphasis */
+  --gl-text-xl:  20px;   /* instrument values */
+  --gl-text-2xl: 22px;   /* headline counts */
+
+  /* Weights. The light theme asks for more of both: the same stroke that
+     reads as crisp on a dark ground reads as thin on a white one. */
+  --gl-weight-body: 400;
+  --gl-weight-value: 500;
+  --gl-weight-head: 600;
 
   --gl-ring: 0 0 0 1px rgb(var(--gl-accent-500) / 0.55);
   --gl-tick: rgb(var(--gl-ink-500));
@@ -140,6 +162,19 @@ button:focus-visible,
 [tabindex]:focus-visible {
   outline: none;
   box-shadow: var(--gl-ring);
+}
+
+html:not(.theme-light) select,
+html:not(.theme-light) input[type='number'],
+html:not(.theme-light) input[type='text'],
+html:not(.theme-light) input[type='search'] {
+  border-color: rgb(92 106 122);   /* 3.1:1 on the dark panel */
+}
+
+html:not(.theme-light) select:hover,
+html:not(.theme-light) input[type='number']:hover,
+html:not(.theme-light) input[type='text']:hover {
+  border-color: rgb(var(--gl-accent-500));
 }
 
 /* Number inputs: the spinner is a browser opinion, not ours. */
@@ -301,15 +336,18 @@ a {
   border-top: none !important;
   color: rgb(var(--gl-text-300)) !important;
   font-family: ui-monospace, 'JetBrains Mono', monospace !important;
-  font-size: 10px !important;
+  font-size: var(--gl-text-xs) !important;
+  font-weight: var(--gl-weight-value);
   letter-spacing: 0.04em;
 }
 
 .maplibregl-ctrl-attrib {
   background: rgb(var(--gl-ink-900) / 0.8) !important;
-  font-size: 10px !important;
+  font-size: var(--gl-text-xs) !important;
 }
-.maplibregl-ctrl-attrib a { color: rgb(var(--gl-text-400)) !important; }
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-attrib-inner { color: rgb(var(--gl-text-400)) !important; }
+.maplibregl-ctrl-attrib a { color: rgb(var(--gl-text-300)) !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(70%); }
 
 .maplibregl-popup-content {
@@ -318,7 +356,7 @@ a {
   border: 1px solid rgb(var(--gl-ink-600)) !important;
   border-radius: 2px !important;
   box-shadow: 0 6px 24px rgb(var(--gl-shade) / 0.6) !important;
-  font-size: 11px;
+  font-size: var(--gl-text-md);
 }
 .maplibregl-popup-tip {
   border-top-color: rgb(var(--gl-ink-600)) !important;
@@ -464,32 +502,48 @@ a {
    brightest and the largest; labels frame them and recede.
    ────────────────────────────────────────────────────────────────── */
 
+/* The header that names a section, wherever it is written: the .gl-label
+   helper, or the first span of a .gl-section-head bar. Buttons and counts
+   that share that bar keep their own size. */
+.gl-section-head > span:first-child {
+  font-size: var(--gl-text-lg);
+  font-weight: var(--gl-weight-head);
+  letter-spacing: 0.06em;
+  color: rgb(var(--gl-text-400));
+}
+
 .gl-label {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 9px;
+  font-size: var(--gl-text-lg);
+  font-weight: var(--gl-weight-head);
   line-height: 1.4;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: rgb(var(--gl-text-600));
+  /* Tracking comes down as the size goes up: 0.18em was holding 9px apart,
+     and at 16px the same value only pushes the header off the panel. */
+  letter-spacing: 0.06em;
+  color: rgb(var(--gl-text-400));
 }
 
 .gl-value {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+  font-size: var(--gl-text-md);
+  font-weight: var(--gl-weight-value);
   color: rgb(var(--gl-text-100));
 }
 
 .gl-value-lg {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
-  font-size: 20px;
+  font-size: var(--gl-text-2xl);
+  font-weight: var(--gl-weight-value);
   line-height: 1.1;
   letter-spacing: -0.02em;
   color: rgb(var(--gl-text-50));
 }
 
 .gl-caption {
-  font-size: 10px;
+  font-size: var(--gl-text-xs);
   line-height: 1.55;
   color: rgb(var(--gl-text-500));
 }
@@ -606,6 +660,15 @@ a {
   background: rgb(var(--gl-accent-500) / 0.7);
 }
 
+/* While the theme is being swapped, nothing animates: see setTheme in
+   app-state.js for what goes wrong when it does. */
+html.gl-theme-switching,
+html.gl-theme-switching *,
+html.gl-theme-switching *::before,
+html.gl-theme-switching *::after {
+  transition: none !important;
+}
+
 /* ──────────────────────────────────────────────────────────────────
    Light theme.
 
@@ -620,50 +683,104 @@ a {
    ────────────────────────────────────────────────────────────────── */
 
 html.theme-light {
-  --gl-ink-950: 226 232 239;   /* behind everything */
-  --gl-ink-900: 240 244 248;   /* wells */
+  --gl-ink-950: 223 230 238;   /* behind everything */
+  --gl-ink-900: 238 242 247;   /* wells, section containers */
   --gl-ink-800: 252 253 255;   /* sidebar */
-  --gl-ink-700: 236 241 246;   /* raised rows, active tab */
-  --gl-ink-600: 210 219 228;   /* hairlines */
-  --gl-ink-500: 176 189 202;   /* control edges */
-  --gl-ink-400: 146 162 178;   /* faint marks */
+  --gl-ink-700: 232 238 244;   /* raised rows, active tab */
+  --gl-ink-600: 205 215 225;   /* hairlines */
+  --gl-ink-500: 162 177 192;   /* control edges */
+  --gl-ink-400: 132 150 168;   /* faint marks */
 
-  --gl-text-50:  9 17 25;      /* the brightest text is the darkest ink */
-  --gl-text-100: 19 30 41;
-  --gl-text-200: 31 45 58;     /* body */
-  --gl-text-300: 51 68 84;
-  --gl-text-400: 77 95 112;    /* secondary */
-  --gl-text-500: 104 122 139;  /* muted */
-  --gl-text-600: 128 146 163;  /* micro-labels */
-  --gl-text-700: 161 177 191;  /* disabled */
-  --gl-text-800: 192 204 215;
-  --gl-text-900: 214 223 231;
+  /* Contrast ratios below are against the sidebar, rgb(252 253 255).
+     AA wants 4.5:1 for body text and 3:1 for large text; everything from
+     text-600 up clears the body bar, and text-700 and down is only ever
+     used for things that are deliberately switched off. */
+  --gl-text-50:  17 17 31;     /* 18.3:1 — the brightest text is the darkest ink */
+  --gl-text-100: 26 26 46;     /* 15.7:1 — primary */
+  --gl-text-200: 34 34 58;     /* 13.4:1 — body */
+  --gl-text-300: 51 51 74;     /*  9.9:1 */
+  --gl-text-400: 74 74 90;     /*  7.4:1 — secondary */
+  --gl-text-500: 90 90 107;    /*  5.9:1 — muted */
+  --gl-text-600: 107 107 125;  /*  4.7:1 — micro-labels, still AA */
+  --gl-text-700: 138 138 153;  /*  3.2:1 — disabled only */
+  --gl-text-800: 176 183 194;
+  --gl-text-900: 205 212 221;
 
-  /* Saturated rather than bright, so the accent still reads on white. */
-  --gl-accent-300: 10 118 106;
-  --gl-accent-400: 12 140 126;
+  /* Darkened until the accent itself clears AA as text on white:
+     accent-300 is 5.3:1, where the dark theme's teal was 3.1:1. */
+  --gl-accent-300: 10 107 96;
+  --gl-accent-400: 12 130 119;
   --gl-accent-500: 14 158 142;
   --gl-accent-600: 17 178 160;
 
-  --gl-gold-300: 139 94 10;
-  --gl-gold-400: 166 114 14;
-  --gl-gold-500: 186 132 24;
+  --gl-gold-300: 122 82 8;
+  --gl-gold-400: 138 94 8;
+  --gl-gold-500: 170 120 18;
 
-  --gl-critical-300: 168 42 38;
-  --gl-critical-400: 193 54 49;
-  --gl-critical-500: 214 72 67;
-  --gl-warn-300: 142 95 9;
-  --gl-warn-400: 170 116 16;
-  --gl-warn-500: 196 139 30;
-  --gl-ok-300: 22 110 76;
-  --gl-ok-400: 29 134 93;
-  --gl-ok-500: 40 156 110;
+  --gl-critical-300: 157 38 34;   /* 7.0:1 */
+  --gl-critical-400: 178 48 43;   /* 5.7:1 */
+  --gl-critical-500: 205 68 63;
+  --gl-warn-300: 122 82 8;        /* 6.6:1 */
+  --gl-warn-400: 138 94 8;        /* 5.6:1 */
+  --gl-warn-500: 180 126 24;
+  --gl-ok-300: 18 97 67;          /* 7.0:1 */
+  --gl-ok-400: 22 110 76;         /* 5.9:1 */
+  --gl-ok-500: 32 138 96;
 
-  --gl-derived-400: 162 46 155;
-  --gl-derived-500: 139 36 133;
+  /* Darkened to clear AA on white: 5.9:1, 5.2:1, 7.0:1. */
+  --gl-chan-r: #b91c1c;
+  --gl-chan-g: #15803d;
+  --gl-chan-b: #1d4ed8;
+
+  --gl-derived-400: 146 38 140;
+  --gl-derived-500: 124 30 119;
 
   --gl-tick: rgb(var(--gl-ink-400));
+
+  /* The same stroke that reads as crisp on a dark ground reads as thin on a
+     white one, so the light theme carries a little more weight everywhere. */
+  --gl-weight-body: 450;
+  --gl-weight-value: 550;
+  --gl-weight-head: 650;
+
   color-scheme: light;
+}
+
+/* Body copy picks the theme's weight up from the root. */
+html.theme-light body { font-weight: var(--gl-weight-body); }
+
+/* Controls need an edge of their own on white: the dark theme drew them as
+   a plate slightly lighter than the panel, which on a white panel is
+   nothing at all. */
+html.theme-light select,
+html.theme-light input[type='number'],
+html.theme-light input[type='text'],
+html.theme-light input[type='search'] {
+  color-scheme: light;
+  border-color: rgb(134 146 160);  /* 3.1:1 on the light panel */
+  background-color: rgb(255 255 255);
+  font-weight: var(--gl-weight-value);
+}
+
+html.theme-light select:hover,
+html.theme-light input[type='number']:hover,
+html.theme-light input[type='text']:hover {
+  border-color: rgb(var(--gl-accent-500));
+}
+
+html.theme-light input[type='range']::-webkit-slider-runnable-track {
+  background: rgb(var(--gl-ink-500));
+}
+html.theme-light input[type='range']::-moz-range-track {
+  background: rgb(var(--gl-ink-500));
+}
+html.theme-light input[type='range']::-webkit-slider-thumb {
+  background: rgb(255 255 255);
+  border: 1px solid rgb(var(--gl-ink-400));
+}
+html.theme-light input[type='range']::-moz-range-thumb {
+  background: rgb(255 255 255);
+  border: 1px solid rgb(var(--gl-ink-400));
 }
 
 /* A plate is lit from above in either theme; in the light one the lift comes
@@ -741,9 +858,9 @@ html.theme-light .maplibregl-popup-content {
    the breakpoint does nothing. */
 @container workspace (max-width: 30rem) {
   .gl-landing.gl-landing { padding: 1rem; }
-  .gl-landing .gl-landing-wordmark { font-size: 21px; }
-  .gl-landing .gl-landing-lede { font-size: 11.5px; margin-top: 0.5rem; }
-  .gl-landing .gl-landing-sub { font-size: 8px; letter-spacing: 0.16em; }
+  .gl-landing .gl-landing-wordmark { font-size: 24px; }
+  .gl-landing .gl-landing-lede { font-size: var(--gl-text-md); margin-top: 0.5rem; }
+  .gl-landing .gl-landing-sub { font-size: var(--gl-text-2xs); letter-spacing: 0.12em; }
   .gl-landing .gl-landing-zone { padding: 1.4rem 1rem; margin-top: 1.1rem; }
   .gl-landing .gl-landing-scope {
     grid-template-columns: 1fr;

@@ -442,9 +442,9 @@ export function template() {
   <button type="button" x-show="$store.app.layers.length" @click="open.upload = !open.upload"
           :class="open.upload && 'is-open'"
           class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
-    <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">add vector data</span>
+    <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">add vector data</span>
     <span class="h-px flex-1 bg-ink-600"></span>
-    <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.upload ? '–' : '+'"></span>
+    <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.upload ? '–' : '+'"></span>
   </button>
 
   <section x-show="open.upload && $store.app.layers.length" class="px-4 py-3">
@@ -465,10 +465,10 @@ export function template() {
           <input type="file" class="hidden" multiple :accept="acceptList" @change="onPick($event)" />
         </label>
       </p>
-      <p class="font-mono text-[9px] leading-relaxed text-slate-600">
+      <p class="font-mono text-[12px] leading-relaxed text-slate-600">
         <span x-text="extensionHint"></span> · max <span x-text="maxLabel"></span>
       </p>
-      <p class="font-mono text-[9px] leading-relaxed text-slate-600">
+      <p class="font-mono text-[12px] leading-relaxed text-slate-600">
         <span x-text="rasterHint"></span> · max <span x-text="rasterMaxLabel"></span> · opens in EO Explorer
       </p>
     </div>
@@ -484,15 +484,15 @@ export function template() {
 
     <div x-show="$store.app.uploadStatus.state === 'success'"
          class="mt-2 border-l-2 border-emerald-500/70 bg-emerald-500/[0.07] py-1.5 pl-2 pr-2">
-      <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-emerald-300" x-text="$store.app.uploadStatus.message"></p>
-      <p class="mt-0.5 font-mono text-[10px] text-slate-400">
+      <p class="font-mono text-[12px] uppercase tracking-[0.08em] text-emerald-300" x-text="$store.app.uploadStatus.message"></p>
+      <p class="mt-0.5 font-mono text-[14px] text-slate-400">
         <span x-text="$store.app.uploadStatus.detail?.formatLabel"></span> ·
         <span x-text="bytes($store.app.uploadStatus.detail?.fileSize)"></span> ·
         <span x-text="num($store.app.uploadStatus.detail?.featureCount)"></span> features
       </p>
       <ul x-show="($store.app.uploadStatus.detail?.warnings || []).length" class="mt-1 space-y-0.5">
         <template x-for="warning in ($store.app.uploadStatus.detail?.warnings || [])" :key="warning">
-          <li class="text-[10px] leading-snug text-amber-300/90" x-text="'! ' + warning"></li>
+          <li class="text-[14px] leading-snug text-amber-300/90" x-text="'! ' + warning"></li>
         </template>
       </ul>
     </div>
@@ -500,13 +500,13 @@ export function template() {
     <div x-show="$store.app.uploadStatus.state === 'error'"
          class="mt-2 border-l-2 border-rose-500 bg-rose-500/[0.08] py-1.5 pl-2 pr-2">
       <div class="flex items-start justify-between gap-2">
-        <p class="text-[11px] font-medium leading-snug text-rose-200" x-text="$store.app.uploadStatus.message"></p>
+        <p class="text-[14px] font-medium leading-snug text-rose-200" x-text="$store.app.uploadStatus.message"></p>
         <button type="button" @click="$store.app.resetUploadStatus()"
-                class="shrink-0 font-mono text-[9px] uppercase tracking-[0.14em] text-rose-300/60 hover:text-rose-200">dismiss</button>
+                class="shrink-0 font-mono text-[12px] uppercase tracking-[0.08em] text-rose-300/60 hover:text-rose-200">dismiss</button>
       </div>
-      <p x-show="$store.app.uploadStatus.detail?.hint" class="mt-0.5 text-[10px] leading-relaxed text-rose-200/70"
+      <p x-show="$store.app.uploadStatus.detail?.hint" class="mt-0.5 text-[14px] leading-relaxed text-rose-200/70"
          x-text="$store.app.uploadStatus.detail?.hint"></p>
-      <p class="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-rose-300/50" x-text="$store.app.uploadStatus.errorCode"></p>
+      <p class="mt-1 font-mono text-[12px] uppercase tracking-[0.08em] text-rose-300/50" x-text="$store.app.uploadStatus.errorCode"></p>
     </div>
   </section>
 
@@ -522,17 +522,17 @@ export function template() {
   <!-- a raster has no attributes to explore; it belongs to the EO Explorer -->
   <template x-if="layer && layer.type === 'raster'">
     <section class="border-y border-ink-600 px-4 py-3">
-      <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">raster layer</p>
-      <p class="mt-1.5 font-mono text-[10px] leading-relaxed text-slate-400">
+      <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">raster layer</p>
+      <p class="mt-1.5 font-mono text-[14px] leading-relaxed text-slate-400">
         <span x-text="layer.metadata.width + ' × ' + layer.metadata.height + ' px'"></span> ·
         <span x-text="layer.metadata.bandCount + ' band' + (layer.metadata.bandCount === 1 ? '' : 's')"></span> ·
         <span x-text="layer.metadata.crs"></span>
       </p>
-      <p class="mt-1 text-[10px] leading-relaxed text-slate-500">
+      <p class="mt-1 text-[14px] leading-relaxed text-slate-500">
         Band selection and contrast live in the EO Explorer.
       </p>
       <button type="button" @click="$store.app.setActivePanel('eo')"
-              class="mt-2 border border-accent-500/50 bg-accent-500/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-200 hover:bg-accent-500/20">
+              class="mt-2 border border-accent-500/50 bg-accent-500/10 px-2 py-1 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-200 hover:bg-accent-500/20">
         open eo explorer
       </button>
     </section>
@@ -545,9 +545,9 @@ export function template() {
       <button type="button" @click="open.summary = !open.summary"
               :class="open.summary && 'is-open'"
               class="gl-section-head flex w-full items-center gap-2 border-y border-ink-600 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">layer summary</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">layer summary</span>
         <span class="h-px flex-1 bg-ink-600"></span>
-        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.summary ? '–' : '+'"></span>
+        <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.summary ? '–' : '+'"></span>
       </button>
 
       <section x-show="open.summary" class="gl-instrument-bleed relative border-b border-ink-600 px-4 py-3.5">
@@ -558,47 +558,47 @@ export function template() {
 
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">features</p>
-            <p class="mt-1.5 font-mono text-[19px] leading-none tracking-tight text-slate-50"
+            <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">features</p>
+            <p class="mt-1.5 font-mono text-[22px] leading-none tracking-tight text-slate-50"
                x-text="num(profile.featureCount)"></p>
           </div>
           <div class="shrink-0 text-right">
-            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">fields</p>
-            <p class="mt-1.5 font-mono text-[19px] leading-none tracking-tight text-slate-50" x-text="profile.fieldCount"></p>
+            <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">fields</p>
+            <p class="mt-1.5 font-mono text-[22px] leading-none tracking-tight text-slate-50" x-text="profile.fieldCount"></p>
           </div>
         </div>
 
-        <dl class="mt-3 grid grid-cols-[4.75rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[10px]">
-          <dt class="uppercase tracking-[0.12em] text-slate-600">geometry</dt>
+        <dl class="mt-3 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[14px]">
+          <dt class="uppercase tracking-[0.07em] text-slate-600">geometry</dt>
           <dd class="text-slate-300" x-text="(layer.metadata.geometryTypes || []).join(', ') || 'none'"></dd>
-          <dt class="uppercase tracking-[0.12em] text-slate-600">crs</dt>
+          <dt class="uppercase tracking-[0.07em] text-slate-600">crs</dt>
           <dd class="text-slate-300" x-text="layer.metadata.crs || '—'"></dd>
-          <dt class="uppercase tracking-[0.12em] text-slate-600">extent x</dt>
+          <dt class="uppercase tracking-[0.07em] text-slate-600">extent x</dt>
           <dd class="text-slate-300" x-text="layer.metadata.bbox ? layer.metadata.bbox[0].toFixed(5) + ' … ' + layer.metadata.bbox[2].toFixed(5) : '—'"></dd>
-          <dt class="uppercase tracking-[0.12em] text-slate-600">extent y</dt>
+          <dt class="uppercase tracking-[0.07em] text-slate-600">extent y</dt>
           <dd class="text-slate-300" x-text="layer.metadata.bbox ? layer.metadata.bbox[1].toFixed(5) + ' … ' + layer.metadata.bbox[3].toFixed(5) : '—'"></dd>
-          <dt class="uppercase tracking-[0.12em] text-slate-600">source</dt>
+          <dt class="uppercase tracking-[0.07em] text-slate-600">source</dt>
           <dd class="truncate text-slate-300" x-text="(layer.metadata.formatLabel || '—') + ' · ' + bytes(layer.metadata.fileSize)"></dd>
         </dl>
 
         <!-- per-attribute profile -->
         <div class="mt-3" x-show="fields.length">
           <div class="flex items-center gap-2 pb-1">
-            <span class="font-mono text-[9px] uppercase tracking-[0.18em] text-slate-600">attributes</span>
+            <span class="font-mono text-[12px] uppercase tracking-[0.09em] text-slate-600">attributes</span>
             <span class="h-px flex-1 bg-ink-600"></span>
-            <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-700">type · null · uniq</span>
+            <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-500">type · null · uniq</span>
           </div>
           <ul class="divide-y divide-ink-700/70 border-y border-ink-700/70">
             <template x-for="f in fields" :key="f.name">
-              <li class="flex items-baseline gap-2 py-[3px] font-mono text-[10px]">
+              <li class="flex items-baseline gap-2 py-[3px] font-mono text-[14px]">
                 <span class="min-w-0 flex-1 truncate text-slate-300" x-text="f.name"></span>
                 <span class="shrink-0 uppercase tracking-[0.08em]" :class="typeClass(f.type)" x-text="f.type"></span>
-                <span class="w-8 shrink-0 text-right" :class="f.nullCount ? 'text-amber-400' : 'text-slate-700'" x-text="f.nullCount"></span>
+                <span class="w-8 shrink-0 text-right" :class="f.nullCount ? 'text-amber-400' : 'text-slate-500'" x-text="f.nullCount"></span>
                 <span class="w-10 shrink-0 text-right text-slate-500" x-text="(f.uniqueCapped ? '>' : '') + num(f.uniqueCount)"></span>
               </li>
             </template>
           </ul>
-          <p class="mt-1.5 font-mono text-[9px] leading-relaxed text-slate-600">
+          <p class="mt-1.5 font-mono text-[12px] leading-relaxed text-slate-600">
             null counts include features missing the field entirely.
           </p>
         </div>
@@ -608,10 +608,10 @@ export function template() {
       <button type="button" @click="open.symbology = !open.symbology"
               :class="open.symbology && 'is-open'"
               class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">symbology</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">symbology</span>
         <span class="h-px flex-1 bg-ink-600"></span>
-        <span class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600" x-text="style.mode"></span>
-        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.symbology ? '–' : '+'"></span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600" x-text="style.mode"></span>
+        <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.symbology ? '–' : '+'"></span>
       </button>
 
       <section x-show="open.symbology" class="border-b border-ink-600 px-4 py-3">
@@ -619,26 +619,26 @@ export function template() {
         <div class="grid grid-cols-2 gap-px bg-ink-600">
           <button type="button" @click="setMode('single')"
                   :class="style.mode === 'single' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : 'bg-ink-800 text-slate-500 hover:text-slate-300'"
-                  class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">single</button>
+                  class="px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em]">single</button>
           <button type="button" @click="setMode('categorical')" :disabled="!fields.length"
                   :class="style.mode === 'categorical' ? 'bg-ink-700 text-accent-300 shadow-[inset_0_-2px_0_0_rgb(var(--gl-accent-500))]' : (fields.length ? 'bg-ink-800 text-slate-500 hover:text-slate-300' : 'bg-ink-800 text-slate-700 cursor-not-allowed')"
-                  class="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">categorical</button>
+                  class="px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em]">categorical</button>
         </div>
 
         <!-- single colour -->
         <div x-show="style.mode === 'single'" class="mt-3 flex items-center gap-2">
-          <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">colour</span>
+          <span class="w-[4.75rem] shrink-0 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-600">colour</span>
           <input type="color" :value="style.color" @input="setStyle({ color: $event.target.value })"
                  class="h-6 w-10 cursor-pointer border border-ink-500 bg-ink-800 p-0.5" />
-          <span class="font-mono text-[10px] uppercase text-slate-400" x-text="style.color"></span>
+          <span class="font-mono text-[14px] uppercase text-slate-400" x-text="style.color"></span>
         </div>
 
         <!-- categorical -->
         <div x-show="style.mode === 'categorical'" class="mt-3">
           <div class="flex items-center gap-2">
-            <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">field</span>
+            <span class="w-[4.75rem] shrink-0 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-600">field</span>
             <select @change="setCategoryField($event.target.value)"
-                    class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[10px] text-slate-200 focus:border-accent-500 focus:outline-none">
+                    class="min-w-0 flex-1 border border-ink-500 bg-ink-800 px-1.5 py-1 font-mono text-[14px] text-slate-200 focus:border-accent-500 focus:outline-none">
               <template x-for="f in fields" :key="f.name">
                 <option :value="f.name" :selected="f.name === style.categoryField"
                         x-text="f.name + '  (' + f.uniqueCount + ')'"></option>
@@ -651,20 +651,20 @@ export function template() {
               <li class="flex items-center gap-2 bg-ink-800/60 px-1.5 py-[3px]">
                 <input type="color" :value="c.color" @input="setCategoryColor(i, $event.target.value)"
                        class="h-3.5 w-5 shrink-0 cursor-pointer border border-ink-600 bg-ink-800 p-0" />
-                <span class="min-w-0 flex-1 truncate font-mono text-[10px] text-slate-300" x-text="c.value"></span>
-                <span class="shrink-0 font-mono text-[9px] text-slate-600" x-text="num(c.count)"></span>
+                <span class="min-w-0 flex-1 truncate font-mono text-[14px] text-slate-300" x-text="c.value"></span>
+                <span class="shrink-0 font-mono text-[12px] text-slate-600" x-text="num(c.count)"></span>
               </li>
             </template>
           </ul>
 
           <p x-show="style.categoryMeta && style.categoryMeta.capped"
-             class="mt-1 font-mono text-[9px] leading-relaxed text-amber-400/80">
+             class="mt-1 font-mono text-[12px] leading-relaxed text-amber-400/80">
             <span x-text="style.categoryMeta?.distinct"></span> distinct values —
             showing the top <span x-text="(style.categories || []).length"></span>,
             <span x-text="num(style.categoryMeta?.otherCount)"></span> features fall to "other".
           </p>
           <p x-show="style.categoryMeta && style.categoryMeta.nullCount"
-             class="mt-0.5 font-mono text-[9px] text-slate-600">
+             class="mt-0.5 font-mono text-[12px] text-slate-600">
             <span x-text="num(style.categoryMeta?.nullCount)"></span> null — drawn in
             <span x-text="style.otherColor"></span>.
           </p>
@@ -673,74 +673,74 @@ export function template() {
         <!-- numeric controls -->
         <div class="mt-3 space-y-2">
           <label class="flex items-center gap-2">
-            <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">opacity</span>
+            <span class="w-[4.75rem] shrink-0 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-600">opacity</span>
             <input type="range" min="0" max="1" step="0.05" :value="style.opacity"
                    @input="setStyle({ opacity: Number($event.target.value) })"
                    class="h-1 min-w-0 flex-1 cursor-pointer" />
-            <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400">
+            <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-400">
               <span x-text="Number(style.opacity).toFixed(2)"></span><span class="text-slate-600" x-text="' / ' + fillOpacityLabel"></span>
             </span>
           </label>
 
           <label class="flex items-center gap-2">
-            <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">stroke</span>
+            <span class="w-[4.75rem] shrink-0 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-600">stroke</span>
             <input type="range" min="0" max="8" step="0.2" :value="style.strokeWidth"
                    @input="setStyle({ strokeWidth: Number($event.target.value) })"
                    class="h-1 min-w-0 flex-1 cursor-pointer" />
-            <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400"
+            <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-400"
                   x-text="Number(style.strokeWidth).toFixed(1) + ' px'"></span>
           </label>
 
           <label class="flex items-center gap-2">
-            <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">radius</span>
+            <span class="w-[4.75rem] shrink-0 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-600">radius</span>
             <input type="range" min="1" max="20" step="0.5" :value="style.pointRadius"
                    @input="setStyle({ pointRadius: Number($event.target.value) })"
                    class="h-1 min-w-0 flex-1 cursor-pointer" />
-            <span class="w-16 shrink-0 text-right font-mono text-[10px] text-slate-400"
+            <span class="w-16 shrink-0 text-right font-mono text-[14px] text-slate-400"
                   x-text="Number(style.pointRadius).toFixed(1) + ' px'"></span>
           </label>
 
           <div class="flex items-center gap-2">
-            <span class="w-[4.75rem] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-600">fill</span>
+            <span class="w-[4.75rem] shrink-0 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-600">fill</span>
             <button type="button" @click="setStyle({ fillEnabled: !style.fillEnabled })"
                     :class="style.fillEnabled ? 'border-accent-500/60 bg-accent-500/10 text-accent-300' : 'border-ink-500 text-slate-500'"
-                    class="border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em]"
+                    class="border px-2 py-0.5 font-mono text-[14px] uppercase tracking-[0.08em]"
                     x-text="style.fillEnabled ? 'on' : 'off'"></button>
-            <span class="font-mono text-[9px] text-slate-600">polygons only</span>
+            <span class="font-mono text-[12px] text-slate-600">polygons only</span>
           </div>
         </div>
       </section>
 
       <!-- ══ attribute table ════════════════════════════════════ -->
       <div class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
-        <button type="button" @click="open.table = !open.table" class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500 hover:text-slate-300">attributes</button>
+        <button type="button" @click="open.table = !open.table" class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500 hover:text-slate-300">attributes</button>
         <span class="h-px flex-1 bg-ink-600"></span>
         <button type="button" x-show="sort.field" @click="sort = { field: null, direction: 'asc' }"
-                class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-500 hover:text-accent-400">clear sort</button>
+                class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-500 hover:text-accent-400">clear sort</button>
         <button type="button" @click="toggleWide()"
                 :title="$store.app.panelWide ? 'Narrow the panel' : 'Widen the panel for the table'"
-                class="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-500 hover:text-accent-400"
+                class="font-mono text-[12px] uppercase tracking-[0.07em] text-slate-500 hover:text-accent-400"
                 x-text="$store.app.panelWide ? 'narrow' : 'widen'"></button>
-        <span class="font-mono text-[9px] text-slate-600" x-text="rangeLabel"></span>
+        <span class="font-mono text-[12px] text-slate-600" x-text="rangeLabel"></span>
       </div>
 
       <section x-show="open.table">
-        <p x-show="!fields.length" class="px-4 py-5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
+        <p x-show="!fields.length" class="px-4 py-5 text-center font-mono text-[14px] uppercase tracking-[0.2em] text-slate-600">
           no attributes on this layer
         </p>
 
         <div x-show="fields.length" class="max-h-[26rem] overflow-auto scroll-slim">
-          <table class="w-full border-collapse text-[10px]">
+          <table class="w-full border-collapse text-[14px]">
             <thead class="sticky top-0 z-20">
               <tr>
-                <th class="sticky left-0 z-30 border-b border-ink-600 bg-ink-800 px-2 py-1 text-left font-mono text-[9px] uppercase tracking-[0.12em] text-slate-600">#</th>
+                <th class="sticky left-0 z-30 border-b border-ink-600 bg-ink-800 px-2 py-1 text-left font-mono text-[12px] uppercase tracking-[0.07em] text-slate-600">#</th>
                 <template x-for="f in fields" :key="f.name">
                   <th class="border-b border-ink-600 bg-ink-800 p-0 text-left">
                     <button type="button" @click="toggleSort(f.name)"
                             class="flex w-full items-baseline gap-1 whitespace-nowrap px-2 py-1 hover:bg-ink-700"
                             :class="sort.field === f.name ? 'text-accent-300' : 'text-slate-400'">
-                      <span class="font-mono text-[9px] uppercase tracking-[0.1em]" x-text="f.name"></span>
-                      <span class="font-mono text-[9px] text-accent-400" x-text="sortGlyph(f.name)"></span>
+                      <span class="font-mono text-[12px] uppercase tracking-[0.1em]" x-text="f.name"></span>
+                      <span class="font-mono text-[12px] text-accent-400" x-text="sortGlyph(f.name)"></span>
                     </button>
                   </th>
                 </template>
@@ -752,7 +752,7 @@ export function template() {
                     @mouseenter="hoverRow(i)" @mouseleave="leaveRow()" @click="selectRow(i)"
                     :class="selectedFeature === i ? 'bg-accent-500/15' : (hoverFeature === i ? 'bg-ink-700/60' : 'hover:bg-ink-700/40')"
                     class="cursor-pointer border-b border-ink-700/60">
-                  <td class="sticky left-0 z-10 whitespace-nowrap border-r border-ink-700/60 px-2 py-1 font-mono text-[9px]"
+                  <td class="sticky left-0 z-10 whitespace-nowrap border-r border-ink-700/60 px-2 py-1 font-mono text-[12px]"
                       :class="selectedFeature === i ? 'bg-[#141d27] text-accent-300' : 'bg-ink-800 text-slate-600'"
                       :title="geometryTypeOf(i)"
                       x-text="'F' + i"></td>
@@ -772,28 +772,28 @@ export function template() {
         <div x-show="paginated" class="flex items-center gap-2 border-t border-ink-600 px-4 py-1.5">
           <button type="button" @click="gotoPage(1)" :disabled="page === 1"
                   :class="page === 1 ? 'text-slate-700' : 'text-slate-400 hover:text-accent-400'"
-                  class="font-mono text-[10px]">&laquo;</button>
+                  class="font-mono text-[14px]">&laquo;</button>
           <button type="button" @click="gotoPage(page - 1)" :disabled="page === 1"
                   :class="page === 1 ? 'text-slate-700' : 'text-slate-400 hover:text-accent-400'"
-                  class="font-mono text-[10px]">&lsaquo;</button>
-          <span class="flex-1 text-center font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500">
+                  class="font-mono text-[14px]">&lsaquo;</button>
+          <span class="flex-1 text-center font-mono text-[12px] uppercase tracking-[0.08em] text-slate-500">
             page <span class="text-slate-300" x-text="page"></span> / <span x-text="pageCount"></span>
           </span>
           <button type="button" @click="gotoPage(page + 1)" :disabled="page === pageCount"
                   :class="page === pageCount ? 'text-slate-700' : 'text-slate-400 hover:text-accent-400'"
-                  class="font-mono text-[10px]">&rsaquo;</button>
+                  class="font-mono text-[14px]">&rsaquo;</button>
           <button type="button" @click="gotoPage(pageCount)" :disabled="page === pageCount"
                   :class="page === pageCount ? 'text-slate-700' : 'text-slate-400 hover:text-accent-400'"
-                  class="font-mono text-[10px]">&raquo;</button>
+                  class="font-mono text-[14px]">&raquo;</button>
         </div>
 
         <div x-show="selectedFeature !== null" class="flex items-center gap-2 border-t border-ink-600 bg-ink-900/50 px-4 py-1.5">
-          <span class="font-mono text-[9px] uppercase tracking-[0.16em] text-accent-400">selected</span>
-          <span class="font-mono text-[10px] text-slate-200" x-text="'F' + selectedFeature"></span>
-          <span class="font-mono text-[9px] text-slate-500" x-text="selectedFeature !== null ? geometryTypeOf(selectedFeature) : ''"></span>
+          <span class="font-mono text-[12px] uppercase tracking-[0.08em] text-accent-400">selected</span>
+          <span class="font-mono text-[14px] text-slate-200" x-text="'F' + selectedFeature"></span>
+          <span class="font-mono text-[12px] text-slate-500" x-text="selectedFeature !== null ? geometryTypeOf(selectedFeature) : ''"></span>
           <span class="flex-1"></span>
           <button type="button" @click="clearSelection()"
-                  class="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500 hover:text-slate-300">clear</button>
+                  class="font-mono text-[12px] uppercase tracking-[0.08em] text-slate-500 hover:text-slate-300">clear</button>
         </div>
       </section>
 
@@ -801,33 +801,33 @@ export function template() {
       <button type="button" @click="open.export = !open.export"
               :class="open.export && 'is-open'"
               class="gl-section-head flex w-full items-center gap-2 border-y border-ink-600 px-4 py-1.5">
-        <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">export</span>
+        <span class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">export</span>
         <span class="h-px flex-1 bg-ink-600"></span>
-        <span class="font-mono text-[10px] leading-none text-slate-600" x-text="open.export ? '–' : '+'"></span>
+        <span class="font-mono text-[14px] leading-none text-slate-600" x-text="open.export ? '–' : '+'"></span>
       </button>
 
       <section x-show="open.export" class="px-4 py-3">
         <div class="flex gap-1.5">
           <button type="button" @click="exportGeoJson()"
                   class="flex-1 border border-accent-500/50 bg-accent-500/10 px-2 py-1.5 text-left text-accent-200 hover:bg-accent-500/20">
-            <span class="block font-mono text-[10px] uppercase tracking-[0.14em]">geojson</span>
-            <span class="mt-0.5 block font-mono text-[9px] text-slate-500">geometry + properties</span>
+            <span class="block font-mono text-[14px] uppercase tracking-[0.08em]">geojson</span>
+            <span class="mt-0.5 block font-mono text-[12px] text-slate-500">geometry + properties</span>
           </button>
           <button type="button" @click="exportCsv()"
                   class="flex-1 border border-ink-500 px-2 py-1.5 text-left text-slate-300 hover:bg-ink-700">
-            <span class="block font-mono text-[10px] uppercase tracking-[0.14em]">csv</span>
-            <span class="mt-0.5 block font-mono text-[9px] text-slate-500">properties + centroid</span>
+            <span class="block font-mono text-[14px] uppercase tracking-[0.08em]">csv</span>
+            <span class="mt-0.5 block font-mono text-[12px] text-slate-500">properties + centroid</span>
           </button>
         </div>
 
-        <p class="mt-2 font-mono text-[9px] leading-relaxed text-slate-600">
+        <p class="mt-2 font-mono text-[12px] leading-relaxed text-slate-600">
           Exports the layer as it stands now, including any Integrity repairs or axis swap.
         </p>
 
         <div x-show="lastExport" class="mt-2 border-l-2 border-emerald-500/70 bg-emerald-500/[0.07] py-1.5 pl-2 pr-2">
-          <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-emerald-300">written</p>
-          <p class="mt-0.5 break-all font-mono text-[10px] text-slate-300" x-text="lastExport ? lastExport.name : ''"></p>
-          <p class="font-mono text-[9px] text-slate-500">
+          <p class="font-mono text-[12px] uppercase tracking-[0.08em] text-emerald-300">written</p>
+          <p class="mt-0.5 break-all font-mono text-[14px] text-slate-300" x-text="lastExport ? lastExport.name : ''"></p>
+          <p class="font-mono text-[12px] text-slate-500">
             <span x-text="lastExport ? num(lastExport.rows) : ''"></span> rows ·
             <span x-text="lastExport ? lastExport.note : ''"></span>
           </p>

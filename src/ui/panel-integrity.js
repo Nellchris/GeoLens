@@ -396,7 +396,7 @@ export function template() {
   <template x-if="$store.app.vectorLayers.length">
     <div>
 
-      <div x-show="!report" class="px-4 py-6 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
+      <div x-show="!report" class="px-4 py-6 text-center font-mono text-[14px] uppercase tracking-[0.2em] text-slate-600">
         awaiting diagnostics
       </div>
 
@@ -412,12 +412,12 @@ export function template() {
 
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">reference system</p>
-                <p class="mt-1.5 truncate font-mono text-[19px] leading-none tracking-tight"
+                <p class="font-mono text-[12px] uppercase tracking-[0.1em] text-slate-500">reference system</p>
+                <p class="mt-1.5 truncate font-mono text-[22px] leading-none tracking-tight"
                    :class="crs.detectedCRS ? 'text-slate-50' : 'text-rose-300'"
                    x-text="crs.detectedCRS || 'UNRESOLVED'"></p>
               </div>
-              <span class="shrink-0 border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em]"
+              <span class="shrink-0 border px-1.5 py-0.5 font-mono text-[12px] uppercase tracking-[0.08em]"
                     :class="crs.confidence === 'declared' || crs.confidence === 'high'
                       ? 'border-emerald-500/40 text-emerald-300'
                       : crs.confidence === 'medium'
@@ -432,50 +432,50 @@ export function template() {
                   <span class="h-2.5 w-[5px]" :class="i <= confidenceCells ? confidenceClass() : 'bg-ink-600'"></span>
                 </template>
               </div>
-              <span class="font-mono text-[10px] text-slate-500"
+              <span class="font-mono text-[14px] text-slate-500"
                     x-text="crs.confidenceScore.toFixed(2) + ' · ' + crs.source"></span>
             </div>
 
-            <dl class="mt-3 grid grid-cols-[4.75rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[10px]">
-              <dt class="uppercase tracking-[0.12em] text-slate-600">extent x</dt>
+            <dl class="mt-3 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-[3px] font-mono text-[14px]">
+              <dt class="uppercase tracking-[0.07em] text-slate-600">extent x</dt>
               <dd class="text-slate-300" x-text="extent(crs.bbox, 'x')"></dd>
-              <dt class="uppercase tracking-[0.12em] text-slate-600">extent y</dt>
+              <dt class="uppercase tracking-[0.07em] text-slate-600">extent y</dt>
               <dd class="text-slate-300" x-text="extent(crs.bbox, 'y')"></dd>
-              <dt class="uppercase tracking-[0.12em] text-slate-600">vertices</dt>
+              <dt class="uppercase tracking-[0.07em] text-slate-600">vertices</dt>
               <dd class="text-slate-300" x-text="num(crs.stats.count)"></dd>
-              <dt class="uppercase tracking-[0.12em] text-slate-600">axis order</dt>
+              <dt class="uppercase tracking-[0.07em] text-slate-600">axis order</dt>
               <dd :class="axisSwap.suspected ? 'text-amber-300' : axisSwap.ambiguous ? 'text-slate-400' : 'text-slate-300'"
                   x-text="axisSwap.suspected ? 'lat,lon — SWAP SUSPECTED'
                           : axisSwap.ambiguous ? 'lon,lat — unverifiable' : 'lon,lat'"></dd>
             </dl>
 
-            <p class="mt-2.5 border-l border-ink-500 pl-2 text-[11px] leading-relaxed text-slate-400"
+            <p class="mt-2.5 border-l border-ink-500 pl-2 text-[14px] leading-relaxed text-slate-400"
                x-text="crs.evidence || axisSwap.reason"></p>
 
             <!-- axis-swap action -->
             <div x-show="axisSwap.suspected || swap.previewing" class="mt-3 border border-amber-500/30 bg-amber-500/[0.07] p-2.5">
-              <p class="font-mono text-[9px] uppercase tracking-[0.18em] text-amber-300"
+              <p class="font-mono text-[12px] uppercase tracking-[0.09em] text-amber-300"
                  x-text="swap.previewing ? 'previewing swapped axes' : 'axis swap available'"></p>
-              <p class="mt-1 text-[11px] leading-relaxed text-slate-300" x-text="axisSwap.reason"></p>
+              <p class="mt-1 text-[14px] leading-relaxed text-slate-300" x-text="axisSwap.reason"></p>
               <p x-show="!swap.previewing && crs.bbox && Math.abs(crs.bbox[3]) > 90"
-                 class="mt-1 text-[11px] leading-relaxed text-amber-200/80">
+                 class="mt-1 text-[14px] leading-relaxed text-amber-200/80">
                 Nothing can draw on the map at these coordinates — latitude beyond ±90°.
               </p>
-              <p x-show="axisSwap.swappedBbox" class="mt-1.5 font-mono text-[10px] text-slate-500">
+              <p x-show="axisSwap.swappedBbox" class="mt-1.5 font-mono text-[14px] text-slate-500">
                 <span x-text="swap.previewing ? 'restores to' : 'becomes'"></span>
                 <span class="text-slate-400" x-text="bboxText(axisSwap.swappedBbox)"></span>
               </p>
               <div class="mt-2 flex gap-1.5">
                 <button type="button" x-show="!swap.previewing" @click="swapPreview()"
-                        class="border border-amber-500/50 bg-amber-500/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-amber-200 hover:bg-amber-500/20">
+                        class="border border-amber-500/50 bg-amber-500/10 px-2 py-1 font-mono text-[14px] uppercase tracking-[0.07em] text-amber-200 hover:bg-amber-500/20">
                   swap &amp; preview
                 </button>
                 <button type="button" x-show="swap.previewing" @click="commitSwap()"
-                        class="border border-emerald-500/50 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-200 hover:bg-emerald-500/20">
+                        class="border border-emerald-500/50 bg-emerald-500/10 px-2 py-1 font-mono text-[14px] uppercase tracking-[0.07em] text-emerald-200 hover:bg-emerald-500/20">
                   keep swap
                 </button>
                 <button type="button" x-show="swap.previewing" @click="revertSwap()"
-                        class="border border-ink-500 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-400 hover:bg-ink-700">
+                        class="border border-ink-500 px-2 py-1 font-mono text-[14px] uppercase tracking-[0.07em] text-slate-400 hover:bg-ink-700">
                   revert
                 </button>
               </div>
@@ -491,22 +491,22 @@ export function template() {
                       class="relative px-3 py-2 text-left">
                 <span class="absolute inset-y-0 left-0" :class="severityBar(sev)"></span>
                 <span class="flex items-baseline gap-1.5">
-                  <span class="font-mono text-[11px]" :class="severityText(sev)" x-text="glyph(sev)"></span>
-                  <span class="font-mono text-[21px] leading-none"
+                  <span class="font-mono text-[14px]" :class="severityText(sev)" x-text="glyph(sev)"></span>
+                  <span class="font-mono text-[24px] leading-none"
                         :class="counts[sev] ? 'text-slate-100' : 'text-slate-600'"
                         x-text="counts[sev]"></span>
                 </span>
-                <span class="mt-1.5 block font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500"
+                <span class="mt-1.5 block font-mono text-[12px] uppercase tracking-[0.08em] text-slate-500"
                       x-text="severityLabel(sev)"></span>
               </button>
             </template>
           </section>
 
-          <p class="flex items-center gap-1.5 border-b border-ink-600 px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-slate-600">
+          <p class="flex items-center gap-1.5 border-b border-ink-600 px-4 py-1.5 font-mono text-[12px] uppercase tracking-[0.08em] text-slate-600">
             <span x-text="num(summary.totalFeatures)" class="text-slate-400"></span><span>features</span>
-            <span class="text-ink-500">/</span>
+            <span class="text-slate-600">/</span>
             <span x-text="num(summary.validCount)" class="text-slate-400"></span><span>clean</span>
-            <span class="text-ink-500">/</span>
+            <span class="text-slate-600">/</span>
             <span x-text="report.durationMs" class="text-slate-400"></span><span>ms</span>
             <span x-show="severityFilter !== 'all'" class="ml-auto normal-case tracking-normal text-accent-400">
               <button type="button" @click="severityFilter = 'all'" class="hover:text-accent-300">clear filter</button>
@@ -516,14 +516,14 @@ export function template() {
           <!-- ══ map-click detail ═══════════════════════════════ -->
           <div x-show="selectedFeature" class="border-b border-ink-600 bg-ink-900/50 px-4 py-2">
             <div class="flex items-baseline justify-between">
-              <span class="font-mono text-[9px] uppercase tracking-[0.18em] text-accent-400">selected on map</span>
-              <button type="button" @click="resetSelection()" class="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500 hover:text-slate-300">clear</button>
+              <span class="font-mono text-[12px] uppercase tracking-[0.09em] text-accent-400">selected on map</span>
+              <button type="button" @click="resetSelection()" class="font-mono text-[12px] uppercase tracking-[0.08em] text-slate-500 hover:text-slate-300">clear</button>
             </div>
-            <p class="mt-1 font-mono text-[11px] text-slate-200">
+            <p class="mt-1 font-mono text-[14px] text-slate-200">
               <span x-text="'F' + (selectedFeature ? selectedFeature.featureIndex : '')"></span>
               <span class="text-slate-500" x-text="selectedFeature ? (selectedFeature.geometryType || '') : ''"></span>
             </p>
-            <p class="mt-0.5 text-[11px] text-slate-400"
+            <p class="mt-0.5 text-[14px] text-slate-400"
                x-text="selectedFeature && selectedFeature.rows.length
                  ? selectedFeature.rows.length + ' finding(s) on this feature'
                  : 'No findings on this feature.'"></p>
@@ -534,10 +534,10 @@ export function template() {
             <template x-for="group in groups" :key="group.severity">
               <div>
                 <div class="flex items-center gap-2 bg-ink-900/60 px-4 py-1">
-                  <span class="font-mono text-[9px] uppercase tracking-[0.2em]"
+                  <span class="font-mono text-[12px] uppercase tracking-[0.2em]"
                         :class="severityText(group.severity)" x-text="severityLabel(group.severity)"></span>
                   <span class="h-px flex-1 bg-ink-600"></span>
-                  <span class="font-mono text-[9px] text-slate-600" x-text="group.items.length"></span>
+                  <span class="font-mono text-[12px] text-slate-600" x-text="group.items.length"></span>
                 </div>
 
                 <ul>
@@ -548,21 +548,21 @@ export function template() {
                               :class="activeIssueId === row.id ? 'bg-ink-700/80' : 'hover:bg-ink-700/40'"
                               class="block w-full py-2 pl-4 pr-3 text-left transition-colors">
                         <div class="flex items-baseline justify-between gap-2">
-                          <span class="truncate font-mono text-[10px] uppercase tracking-[0.1em]"
+                          <span class="truncate font-mono text-[14px] uppercase tracking-[0.1em]"
                                 :class="severityText(row.severity)"
                                 x-text="row.type.replace(/_/g, ' ')"></span>
-                          <span class="shrink-0 font-mono text-[9px] text-slate-600"
+                          <span class="shrink-0 font-mono text-[12px] text-slate-600"
                                 x-text="(row.featureIndex !== null && row.featureIndex >= 0) ? 'F' + row.featureIndex : row.scope"></span>
                         </div>
-                        <p class="mt-0.5 text-[11px] leading-snug text-slate-300" x-text="row.description"></p>
+                        <p class="mt-0.5 text-[14px] leading-snug text-slate-300" x-text="row.description"></p>
                         <p x-show="row.coordinates && row.coordinates.length"
-                           class="mt-1 font-mono text-[10px] text-slate-500">
+                           class="mt-1 font-mono text-[14px] text-slate-500">
                           <span x-text="coord(row.coordinates ? row.coordinates[0] : null)"></span><span
                              x-show="row.coordinates && row.coordinates.length > 1"
                              x-text="'  +' + ((row.coordinates ? row.coordinates.length : 1) - 1)"></span>
                         </p>
                         <p x-show="activeIssueId === row.id && row.hint"
-                           class="mt-1.5 border-l border-ink-500 pl-2 text-[10px] leading-relaxed text-slate-500"
+                           class="mt-1.5 border-l border-ink-500 pl-2 text-[14px] leading-relaxed text-slate-500"
                            x-text="row.hint"></p>
                       </button>
                     </li>
@@ -572,8 +572,8 @@ export function template() {
             </template>
 
             <div x-show="!rows.length" class="px-4 py-7 text-center">
-              <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-400">no findings</p>
-              <p class="mx-auto mt-1.5 max-w-[15rem] text-[11px] leading-relaxed text-slate-500"
+              <p class="font-mono text-[14px] uppercase tracking-[0.2em] text-emerald-400">no findings</p>
+              <p class="mx-auto mt-1.5 max-w-[15rem] text-[14px] leading-relaxed text-slate-500"
                  x-text="severityFilter === 'all'
                    ? 'Every feature passed geometry and CRS validation.'
                    : 'Nothing at this severity. Clear the filter to see the rest.'"></p>
@@ -588,27 +588,27 @@ export function template() {
                         ? 'border-accent-500/60 bg-accent-500/10 text-accent-200 hover:bg-accent-500/20'
                         : 'border-ink-600 text-slate-600 cursor-not-allowed'"
                       class="min-w-0 flex-1 border px-2 py-1.5 text-left">
-                <span class="block font-mono text-[10px] uppercase tracking-[0.14em]">fix &amp; export</span>
-                <span class="mt-0.5 block truncate font-mono text-[9px] text-slate-500" x-text="fixes.text"></span>
+                <span class="block font-mono text-[14px] uppercase tracking-[0.08em]">fix &amp; export</span>
+                <span class="mt-0.5 block truncate font-mono text-[12px] text-slate-500" x-text="fixes.text"></span>
               </button>
               <button type="button" @click="rerun()" title="Re-run diagnostics"
-                      class="shrink-0 border border-ink-600 px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-400 hover:bg-ink-700 hover:text-slate-200">
+                      class="shrink-0 border border-ink-600 px-2 py-1.5 font-mono text-[14px] uppercase tracking-[0.08em] text-slate-400 hover:bg-ink-700 hover:text-slate-200">
                 re-run
               </button>
             </div>
 
             <div x-show="lastFix" class="mt-2 border-l-2 border-emerald-500/60 bg-emerald-500/[0.07] py-1.5 pl-2 pr-2">
-              <p class="font-mono text-[9px] uppercase tracking-[0.16em] text-emerald-300">applied to layer &amp; exported</p>
-              <p class="mt-0.5 break-all font-mono text-[10px] text-slate-300" x-text="lastFix ? lastFix.fileName : ''"></p>
+              <p class="font-mono text-[12px] uppercase tracking-[0.08em] text-emerald-300">applied to layer &amp; exported</p>
+              <p class="mt-0.5 break-all font-mono text-[14px] text-slate-300" x-text="lastFix ? lastFix.fileName : ''"></p>
               <template x-for="line in (lastFix ? lastFix.log : [])" :key="line">
-                <p class="text-[10px] leading-snug text-slate-400" x-text="line"></p>
+                <p class="text-[14px] leading-snug text-slate-400" x-text="line"></p>
               </template>
-              <p class="mt-1 font-mono text-[10px]"
+              <p class="mt-1 font-mono text-[14px]"
                  :class="lastFix && lastFix.remainingErrors ? 'text-amber-300' : 'text-emerald-300'"
                  x-text="lastFix ? ('re-validated: ' + lastFix.remainingErrors + ' errors, ' + lastFix.remainingWarnings + ' warnings remain') : ''"></p>
             </div>
 
-            <p x-show="notice" x-transition.opacity class="mt-2 font-mono text-[10px] leading-relaxed text-accent-300" x-text="notice"></p>
+            <p x-show="notice" x-transition.opacity class="mt-2 font-mono text-[14px] leading-relaxed text-accent-300" x-text="notice"></p>
           </section>
 
         </div>

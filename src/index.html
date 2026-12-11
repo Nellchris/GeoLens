@@ -18,7 +18,7 @@
   <!-- Type: Inter for prose, JetBrains Mono for every value -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..700&display=swap" rel="stylesheet" />
 
   <!-- MapLibre GL JS -->
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
@@ -112,8 +112,8 @@
       </nav>
 
       <div class="mt-auto w-full border-t border-ink-600 py-2 text-center">
-        <span class="block font-mono text-[10px] tabular-nums text-slate-500" x-text="$store.app.layers.length"></span>
-        <span class="block font-mono text-[8px] uppercase tracking-[0.1em] text-slate-700">lyr</span>
+        <span class="block font-mono text-[14px] tabular-nums text-slate-500" x-text="$store.app.layers.length"></span>
+        <span class="block font-mono text-[11px] uppercase tracking-[0.1em] text-slate-700">lyr</span>
       </div>
 
       <button type="button" @click="$store.app.toggleSidebar()" title="Expand the panel"
@@ -132,12 +132,12 @@
       <!-- Brand -->
       <header class="relative flex items-center gap-3 border-b border-ink-600 px-4 py-3">
         <div class="min-w-0 flex-1">
-          <div class="text-[16px]" x-html="$store.app.icons.wordmark"></div>
-          <p class="mt-1 truncate font-mono text-[9px] uppercase tracking-[0.2em] text-slate-600">
+          <div class="text-[18px]" x-html="$store.app.icons.wordmark"></div>
+          <p class="mt-1 truncate font-mono text-[12px] uppercase tracking-[0.07em] text-slate-500">
             validate · explore · analyse
           </p>
         </div>
-        <span class="shrink-0 border border-ink-600 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-slate-600"
+        <span class="shrink-0 border border-ink-600 px-1.5 py-0.5 font-mono text-[12px] uppercase tracking-[0.1em] text-slate-600"
               title="Nothing leaves the browser: every file is parsed, rendered and analysed on this machine.">
           local
         </span>
@@ -167,18 +167,18 @@
                     :class="$store.app.activePanel === tab.id ? 'text-accent-300'
                       : ($store.app.panelAvailability(tab.id).ok ? 'text-slate-600 group-hover:text-slate-400' : 'text-slate-700')"
                     x-html="tab.iconSvg"></span>
-              <span class="truncate font-mono text-[10px] uppercase tracking-[0.1em] transition-colors"
+              <span class="truncate text-[14px] font-medium tracking-[0.005em] transition-colors"
                     :class="$store.app.activePanel === tab.id ? 'text-accent-300'
-                      : ($store.app.panelAvailability(tab.id).ok ? 'text-slate-400 group-hover:text-slate-200' : 'text-slate-700')"
+                      : ($store.app.panelAvailability(tab.id).ok ? 'text-slate-300 group-hover:text-slate-100' : 'text-slate-700')"
                     x-text="tab.label"></span>
             </span>
             <span class="mt-1 flex items-center gap-1">
               <span x-show="$store.app.panelAvailability(tab.id).ok"
-                    class="truncate text-[10px] leading-tight transition-colors"
-                    :class="$store.app.activePanel === tab.id ? 'text-slate-400' : 'text-slate-600 group-hover:text-slate-500'"
+                    class="truncate text-[12px] leading-tight transition-colors"
+                    :class="$store.app.activePanel === tab.id ? 'text-slate-400' : 'text-slate-500 group-hover:text-slate-400'"
                     x-text="tab.blurb"></span>
               <span x-show="!$store.app.panelAvailability(tab.id).ok"
-                    class="truncate border border-ink-600 px-1 font-mono text-[8px] uppercase leading-[1.5] tracking-[0.1em] text-slate-700"
+                    class="truncate border border-ink-600 px-1 font-mono text-[11px] uppercase leading-[1.5] tracking-[0.08em] text-slate-600"
                     x-text="$store.app.panelAvailability(tab.id).reason"></span>
             </span>
           </button>
@@ -198,7 +198,7 @@
       </div>
 
       <!-- Status bar -->
-      <footer class="flex items-center gap-2 border-t border-ink-600 bg-ink-900/40 px-3 py-1.5 font-mono text-[10px] text-slate-500">
+      <footer class="flex items-center gap-2 border-t border-ink-600 bg-ink-900/40 px-3 py-1.5 font-mono text-[14px] text-slate-500">
         <span class="h-1.5 w-1.5 shrink-0" :class="$store.app.layers.length ? 'bg-accent-500' : 'bg-ink-500'"></span>
         <span class="tabular-nums">
           <span x-text="$store.app.layers.length"></span>
@@ -273,7 +273,7 @@
                     :class="$store.app.basemap === b.id
                       ? 'text-accent-300'
                       : 'text-slate-600 hover:bg-ink-700 hover:text-slate-300'"
-                    class="px-2 py-1.5 font-mono text-[9px] leading-none tracking-[0.1em]"
+                    class="px-2 py-1.5 font-mono text-[12px] leading-none tracking-[0.1em]"
                     x-text="b.short"></button>
           </template>
         </div>
@@ -287,8 +287,8 @@
            class="pointer-events-none absolute inset-3 z-30 flex items-center justify-center border border-dashed border-accent-500 bg-ink-950/70 backdrop-blur-[2px]">
         <div class="gl-card gl-ticks px-6 py-4 text-center">
           <span class="inline-flex text-accent-300" x-html="$store.app.icons.uploadLarge"></span>
-          <p class="mt-2 text-[12px] text-slate-100">Drop to add a layer</p>
-          <p class="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500">
+          <p class="mt-2 text-[14px] text-slate-100">Drop to add a layer</p>
+          <p class="mt-1 font-mono text-[12px] uppercase tracking-[0.08em] text-slate-500">
             geojson · shapefile .zip · csv · geotiff
           </p>
         </div>
@@ -296,7 +296,7 @@
 
       <!-- Map overlay: parse in flight, once there is already data -->
       <div x-show="$store.app.uploadStatus.state === 'loading' && $store.app.layers.length"
-           class="pointer-events-none absolute left-1/2 top-7 z-10 flex -translate-x-1/2 items-center gap-2 border border-accent-500/40 bg-ink-800/95 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-300 shadow-[0_8px_30px_-12px_rgb(var(--gl-shade))] backdrop-blur">
+           class="pointer-events-none absolute left-1/2 top-7 z-10 flex -translate-x-1/2 items-center gap-2 border border-accent-500/40 bg-ink-800/95 px-4 py-2.5 font-mono text-[14px] uppercase tracking-[0.08em] text-accent-300 shadow-[0_8px_30px_-12px_rgb(var(--gl-shade))] backdrop-blur">
         <svg class="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round" />
         </svg>
@@ -311,7 +311,7 @@
             <span class="shrink-0"
                   :class="t.kind === 'error' ? 'text-rose-300' : (t.kind === 'success' ? 'text-accent-300' : 'text-slate-500')"
                   x-html="t.kind === 'error' ? $store.app.icons.alert : $store.app.icons.check"></span>
-            <span class="text-[11px] text-slate-200" x-text="t.message"></span>
+            <span class="text-[14px] text-slate-200" x-text="t.message"></span>
           </div>
         </template>
       </div>

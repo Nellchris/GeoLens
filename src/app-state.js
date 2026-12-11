@@ -121,6 +121,10 @@ export function createAppState() {
     panelWide: false,
     /** Sidebar width in pixels; the drag handle writes here. */
     sidebarWidth: 372,
+    /** Collapsed to a rail of panel marks, to give the map the room. */
+    sidebarCollapsed: false,
+    /** 'dark' or 'light'. The basemap is chosen separately. */
+    theme: 'dark',
     /** The layer the shared list has selected, for panels that take one. */
     selectedLayerId: null,
     /** Brief confirmations, bottom-left. */
@@ -417,6 +421,52 @@ export function createAppState() {
       if (!key || key === this.basemap) return;
       this.basemap = key;
       this.emit('basemap:change', { key });
+    },
+
+    /**
+     * What a panel can do with the data that is loaded. Panels are never
+     * disabled — a dimmed one still opens and explains itself — but the tabs
+     * say plainly which tools are live right now, because with only a raster
+     * loaded the attribute table is noise.
+     */
+    panelAvailability(id) {
+      const vectors = this.vectorLayers.length;
+      const rasters = this.rasterLayers.length;
+      if (id === 'eo') {
+        return rasters ? { ok: true } : { ok: false, reason: 'needs raster' };
+      }
+      return vectors ? { ok: true } : { ok: false, reason: 'needs vector' };
+    },
+
+    toggleSidebar() {
+      this.sidebarCollapsed = !this.sidebarCollapsed;
+    },
+
+    /**
+     * The interface's own light or dark, which has nothing to do with the
+     * basemap: a light panel over a dark ground is a reasonable thing to
+     * want. index.html applies the stored choice before first paint; this
+     * keeps the two in step afterwards.
+     */
+    setTheme(theme) {
+      const next = theme === 'light' ? 'light' : 'dark';
+      this.theme = next;
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('theme-light', next === 'light');
+      }
+      try { localStorage.setItem('geolens.theme', next); } catch (err) { /* private mode */ }
+    },
+
+    toggleTheme() {
+      this.setTheme(this.theme === 'light' ? 'dark' : 'light');
+    },
+
+    /** Start again without reloading the page. */
+    clearLayers() {
+      const count = this.layers.length;
+      for (const layer of this.layers.slice()) this.removeLayer(layer.id);
+      if (count) this.notify(`Cleared ${count} layer${count === 1 ? '' : 's'}`, 'info');
+      return count;
     },
 
     setActivePanel(id) {

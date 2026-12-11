@@ -73,6 +73,9 @@
   --gl-hex-derived: #dd6fd6;
   --gl-hex-ink-900: #080d13;
 
+  /* Always dark: shadows are cast light, not painted in the page colour. */
+  --gl-shade: 4 7 12;
+
   --gl-ring: 0 0 0 1px rgb(var(--gl-accent-500) / 0.55);
   --gl-tick: rgb(var(--gl-ink-500));
 }
@@ -235,15 +238,15 @@ a {
   z-index: 5;
   box-shadow:
     inset 0 0 0 1px rgb(var(--gl-ink-600) / 0.55),
-    inset 0 0 90px rgb(var(--gl-ink-950) / 0.55),
-    inset 14px 0 28px -18px rgb(var(--gl-ink-950) / 0.9);
+    inset 0 0 90px rgb(var(--gl-shade) / 0.55),
+    inset 14px 0 28px -18px rgb(var(--gl-shade) / 0.9);
 }
 
 /* On the light basemap the same frame, at a fraction of the weight. */
 .gl-map-frame.is-light {
   box-shadow:
     inset 0 0 0 1px rgb(var(--gl-ink-600) / 0.3),
-    inset 0 0 90px rgb(var(--gl-ink-950) / 0.16);
+    inset 0 0 90px rgb(var(--gl-shade) / 0.16);
 }
 
 /* Corner ticks, the same mark the instrument blocks use, at the scale of the
@@ -272,7 +275,7 @@ a {
   background: rgb(var(--gl-ink-800) / 0.92) !important;
   border: 1px solid rgb(var(--gl-ink-600)) !important;
   border-radius: 2px !important;
-  box-shadow: 0 2px 10px rgb(var(--gl-ink-950) / 0.5) !important;
+  box-shadow: 0 2px 10px rgb(var(--gl-shade) / 0.5) !important;
   backdrop-filter: blur(6px);
 }
 
@@ -314,7 +317,7 @@ a {
   color: rgb(var(--gl-text-200)) !important;
   border: 1px solid rgb(var(--gl-ink-600)) !important;
   border-radius: 2px !important;
-  box-shadow: 0 6px 24px rgb(var(--gl-ink-950) / 0.6) !important;
+  box-shadow: 0 6px 24px rgb(var(--gl-shade) / 0.6) !important;
   font-size: 11px;
 }
 .maplibregl-popup-tip {
@@ -407,7 +410,7 @@ a {
     linear-gradient(180deg, rgb(var(--gl-ink-700) / 0.55), rgb(var(--gl-ink-800) / 0.3));
   box-shadow:
     inset 0 1px 0 0 rgb(var(--gl-text-50) / 0.035),
-    0 1px 2px rgb(var(--gl-ink-950) / 0.5);
+    0 1px 2px rgb(var(--gl-shade) / 0.5);
 }
 
 /* A plate that is the subject of the panel rather than one control among
@@ -420,7 +423,7 @@ a {
     linear-gradient(180deg, rgb(var(--gl-ink-700) / 0.65), rgb(var(--gl-ink-900) / 0.4));
   box-shadow:
     inset 0 1px 0 0 rgb(var(--gl-text-50) / 0.04),
-    0 2px 10px -6px rgb(var(--gl-ink-950));
+    0 2px 10px -6px rgb(var(--gl-shade));
 }
 
 /* The same plate, for a section that runs edge to edge in the sidebar and
@@ -494,6 +497,9 @@ a {
 /* ──────────────────────────────────────────────────────────────────
    The landing: what a first visitor sees before anything is loaded.
    ────────────────────────────────────────────────────────────────── */
+
+/* Hidden by the registry's own events — see landing.js for why not x-show. */
+.gl-landing.is-away { display: none; }
 
 .gl-landing {
   position: absolute;
@@ -599,3 +605,181 @@ a {
 .gl-resize.is-dragging::after {
   background: rgb(var(--gl-accent-500) / 0.7);
 }
+
+/* ──────────────────────────────────────────────────────────────────
+   Light theme.
+
+   The same instrument, lit from the front. Only the custom properties
+   change: every Tailwind colour in the app is built from them, so one class
+   on <html> turns the whole interface over. The ramps invert in meaning but
+   not in role — ink-800 is still the sidebar, text-200 is still body copy,
+   text-700 is still the dimmest — so nothing in the markup has to know.
+
+   The map is deliberately untouched: the basemap is chosen separately, and a
+   light panel over a dark ground is a reasonable thing to want.
+   ────────────────────────────────────────────────────────────────── */
+
+html.theme-light {
+  --gl-ink-950: 226 232 239;   /* behind everything */
+  --gl-ink-900: 240 244 248;   /* wells */
+  --gl-ink-800: 252 253 255;   /* sidebar */
+  --gl-ink-700: 236 241 246;   /* raised rows, active tab */
+  --gl-ink-600: 210 219 228;   /* hairlines */
+  --gl-ink-500: 176 189 202;   /* control edges */
+  --gl-ink-400: 146 162 178;   /* faint marks */
+
+  --gl-text-50:  9 17 25;      /* the brightest text is the darkest ink */
+  --gl-text-100: 19 30 41;
+  --gl-text-200: 31 45 58;     /* body */
+  --gl-text-300: 51 68 84;
+  --gl-text-400: 77 95 112;    /* secondary */
+  --gl-text-500: 104 122 139;  /* muted */
+  --gl-text-600: 128 146 163;  /* micro-labels */
+  --gl-text-700: 161 177 191;  /* disabled */
+  --gl-text-800: 192 204 215;
+  --gl-text-900: 214 223 231;
+
+  /* Saturated rather than bright, so the accent still reads on white. */
+  --gl-accent-300: 10 118 106;
+  --gl-accent-400: 12 140 126;
+  --gl-accent-500: 14 158 142;
+  --gl-accent-600: 17 178 160;
+
+  --gl-gold-300: 139 94 10;
+  --gl-gold-400: 166 114 14;
+  --gl-gold-500: 186 132 24;
+
+  --gl-critical-300: 168 42 38;
+  --gl-critical-400: 193 54 49;
+  --gl-critical-500: 214 72 67;
+  --gl-warn-300: 142 95 9;
+  --gl-warn-400: 170 116 16;
+  --gl-warn-500: 196 139 30;
+  --gl-ok-300: 22 110 76;
+  --gl-ok-400: 29 134 93;
+  --gl-ok-500: 40 156 110;
+
+  --gl-derived-400: 162 46 155;
+  --gl-derived-500: 139 36 133;
+
+  --gl-tick: rgb(var(--gl-ink-400));
+  color-scheme: light;
+}
+
+/* A plate is lit from above in either theme; in the light one the lift comes
+   from white rather than from a pale hairline. */
+html.theme-light .gl-card,
+html.theme-light .gl-instrument,
+html.theme-light .gl-instrument-bleed {
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(var(--gl-shade) / 0.08);
+}
+
+html.theme-light .gl-instrument-bleed {
+  background:
+    radial-gradient(120% 150% at 50% -30%, rgb(var(--gl-accent-500) / 0.07), transparent 62%),
+    linear-gradient(180deg, rgb(var(--gl-ink-900) / 0.9), rgb(var(--gl-ink-800) / 0.5));
+}
+
+html.theme-light .gl-card {
+  background: linear-gradient(180deg, rgb(var(--gl-ink-800)), rgb(var(--gl-ink-900) / 0.7));
+}
+
+html.theme-light .gl-instrument {
+  background:
+    radial-gradient(120% 140% at 50% -20%, rgb(var(--gl-accent-500) / 0.07), transparent 60%),
+    linear-gradient(180deg, rgb(var(--gl-ink-800)), rgb(var(--gl-ink-900) / 0.6));
+}
+
+html.theme-light .gl-section-head {
+  background: linear-gradient(90deg, rgb(var(--gl-ink-900)), rgb(var(--gl-ink-900) / 0.4));
+}
+
+html.theme-light .gl-landing {
+  background:
+    radial-gradient(90% 70% at 50% 42%, rgb(var(--gl-ink-900) / 0.93), rgb(var(--gl-ink-950) / 0.97));
+}
+
+html.theme-light .gl-dropzone {
+  background: linear-gradient(180deg, rgb(var(--gl-ink-800) / 0.9), rgb(var(--gl-ink-900) / 0.7));
+}
+
+html.theme-light input[type='range']::-webkit-slider-thumb,
+html.theme-light input[type='range']::-moz-range-thumb {
+  box-shadow: 0 0 0 1px rgb(255 255 255), 0 1px 3px rgb(var(--gl-shade) / 0.3);
+}
+
+/* MapLibre's chrome sits on the map, which does not change with the theme —
+   but the panel-coloured surfaces around it do, so they are pinned dark. */
+html.theme-light .maplibregl-ctrl-group {
+  background: rgb(252 253 255 / 0.94) !important;
+}
+html.theme-light .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: none;
+}
+html.theme-light .maplibregl-ctrl-scale,
+html.theme-light .maplibregl-popup-content {
+  background: rgb(252 253 255 / 0.94) !important;
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   The landing in a narrow map area — a split pane, an iframe, a phone.
+   A container query, because what matters is the room this element has,
+   not how wide the window happens to be.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-map-area {
+  container-type: inline-size;
+  container-name: workspace;
+}
+
+/* Two classes deep on purpose: these compete with Tailwind utilities on the
+   same elements (text-[30px], mt-8, grid-cols-2), which carry one class of
+   specificity and are injected after this file. A container query adds no
+   specificity of its own, so without the extra class the utilities win and
+   the breakpoint does nothing. */
+@container workspace (max-width: 30rem) {
+  .gl-landing.gl-landing { padding: 1rem; }
+  .gl-landing .gl-landing-wordmark { font-size: 21px; }
+  .gl-landing .gl-landing-lede { font-size: 11.5px; margin-top: 0.5rem; }
+  .gl-landing .gl-landing-sub { font-size: 8px; letter-spacing: 0.16em; }
+  .gl-landing .gl-landing-zone { padding: 1.4rem 1rem; margin-top: 1.1rem; }
+  .gl-landing .gl-landing-scope {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+  }
+}
+
+/* Narrower still: the scope list goes, the offer stays. */
+@container workspace (max-width: 20rem) {
+  .gl-landing .gl-landing-scope { display: none; }
+  .gl-landing .gl-landing-sub { display: none; }
+}
+
+/* ──────────────────────────────────────────────────────────────────
+   The sidebar collapsed to a rail of marks.
+   ────────────────────────────────────────────────────────────────── */
+
+.gl-rail-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.65rem 0;
+  color: rgb(var(--gl-text-600));
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.gl-rail-btn:hover { color: rgb(var(--gl-text-200)); background: rgb(var(--gl-ink-700) / 0.6); }
+
+.gl-rail-btn.is-active {
+  color: rgb(var(--gl-accent-400));
+  background: rgb(var(--gl-ink-700));
+  box-shadow: inset 2px 0 0 0 rgb(var(--gl-accent-500));
+}
+
+.gl-rail-btn.is-dim { color: rgb(var(--gl-text-700)); }

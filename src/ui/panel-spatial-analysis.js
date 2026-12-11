@@ -19,34 +19,49 @@ import { panelEmpty } from './parts.js';
 const OPERATIONS = [
   {
     id: 'buffer',
+    group: 'vector',
     label: 'Buffer',
     needs: 'one vector layer',
     blurb: 'A zone of a fixed distance around every feature.',
   },
   {
     id: 'intersect',
+    group: 'vector',
     label: 'Intersect',
     needs: 'two polygon layers',
     blurb: 'Only the ground both layers cover, pair by pair.',
   },
   {
     id: 'centroid',
+    group: 'vector',
     label: 'Centroid',
     needs: 'one vector layer',
     blurb: 'The area centroid of each feature, carrying its attributes.',
   },
   {
     id: 'distance',
+    group: 'vector',
     label: 'Distance',
     needs: 'two points on the map, or two point layers',
     blurb: 'Great-circle distance between two points, or each point to its nearest.',
   },
   {
     id: 'zonal',
+    group: 'raster',
     label: 'Zonal stats',
     needs: 'a raster and a polygon layer',
     blurb: 'Raster values summarised inside each polygon.',
   },
+];
+
+/**
+ * Operations are grouped by what they need, because "zonal stats" sitting in
+ * a list under "buffer" tells a newcomer nothing about why it is greyed out
+ * while the others are live.
+ */
+const GROUPS = [
+  { id: 'vector', label: 'Vector operations', needs: 'a vector layer' },
+  { id: 'raster', label: 'Raster × vector', needs: 'a raster and a polygon layer' },
 ];
 
 const POLYGONAL = ['Polygon', 'MultiPolygon'];
@@ -89,6 +104,7 @@ export function spatialAnalysisComponent(store) {
 
     units: ops.UNITS,
     operations: OPERATIONS,
+    groups: GROUPS,
 
     init() {
       this.$watch('$store.app.layers.length', () => this.refreshSelections());
@@ -101,6 +117,18 @@ export function spatialAnalysisComponent(store) {
     get rasters() { return store.rasterLayers; },
     get polygonLayers() { return this.vectors.filter((l) => typesOf(l).some((t) => POLYGONAL.includes(t))); },
     get pointLayers() { return this.vectors.filter((l) => typesOf(l).some((t) => PUNCTUAL.includes(t))); },
+
+    /** The operations of one group, and whether the group can do anything. */
+    groupOperations(groupId) {
+      return OPERATIONS.filter((operation) => operation.group === groupId);
+    },
+
+    groupAvailability(groupId) {
+      const live = this.groupOperations(groupId).some((operation) => this.availability(operation.id).ok);
+      if (live) return { ok: true };
+      const group = GROUPS.find((g) => g.id === groupId);
+      return { ok: false, reason: `needs ${group ? group.needs : 'more data'}` };
+    },
 
     /** Whether an operation can run now, and if not, what is missing. */
     availability(id) {
@@ -477,8 +505,24 @@ export function template() {
     <span class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">operation</span>
   </div>
 
-  <div class="space-y-px border-b border-ink-600 p-2">
-    <template x-for="operation in operations" :key="operation.id">
+  <div class="border-b border-ink-600 p-2">
+    <template x-for="(group, gi) in groups" :key="group.id">
+      <div :class="gi && 'mt-2.5'">
+
+        <!-- the group's own header, and why it is dark when it is -->
+        <div class="mb-1 flex items-baseline gap-2 px-0.5">
+          <span class="font-mono text-[9px] uppercase tracking-[0.16em]"
+                :class="groupAvailability(group.id).ok ? 'text-slate-400' : 'text-slate-700'"
+                x-text="group.label"></span>
+          <span class="h-px flex-1"
+                :class="groupAvailability(group.id).ok ? 'bg-ink-600' : 'bg-ink-700'"></span>
+          <span x-show="!groupAvailability(group.id).ok"
+                class="font-mono text-[8px] uppercase tracking-[0.1em] text-slate-700"
+                x-text="groupAvailability(group.id).reason"></span>
+        </div>
+
+        <div class="space-y-px" :class="!groupAvailability(group.id).ok && 'opacity-55'">
+    <template x-for="operation in groupOperations(group.id)" :key="operation.id">
       <button type="button" @click="selectOp(operation.id)"
               :disabled="!availability(operation.id).ok"
               :title="availability(operation.id).ok ? operation.blurb : availability(operation.id).reason"
@@ -493,6 +537,9 @@ export function template() {
               :class="availability(operation.id).ok ? 'text-slate-500' : 'text-slate-700'"
               x-text="availability(operation.id).ok ? operation.blurb : availability(operation.id).reason"></span>
       </button>
+    </template>
+        </div>
+      </div>
     </template>
   </div>
 
@@ -708,9 +755,18 @@ export function template() {
           <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500" x-text="current.label"></p>
           <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50" x-text="outcome.headline"></p>
         </div>
-        <div class="shrink-0 text-right">
-          <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">took</p>
-          <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50" x-text="outcome.elapsed + ' ms'"></p>
+        <div class="flex shrink-0 items-start gap-3">
+          <div class="text-right">
+            <p class="font-mono text-[9px] uppercase tracking-[0.22em] text-slate-500">took</p>
+            <p class="mt-1.5 font-mono text-[17px] leading-none tracking-tight text-slate-50" x-text="outcome.elapsed + ' ms'"></p>
+          </div>
+          <button type="button" @click="outcome = null; status = { state: 'idle', message: '' }"
+                  title="Dismiss this result — any layer it made stays in the list"
+                  class="-mr-1 -mt-1 p-1 text-slate-600 transition-colors hover:text-slate-200">
+            <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m6 6 12 12M18 6 6 18" stroke-linecap="round" />
+            </svg>
+          </button>
         </div>
       </div>
 

@@ -101,6 +101,12 @@ function mountPanels() {
 function boot(Alpine) {
   const store = registerAppState(Alpine);
 
+  // index.html has already put the stored theme on <html> to avoid a flash;
+  // this is the store catching up with what the page is already showing.
+  try {
+    store.setTheme(localStorage.getItem('geolens.theme') === 'light' ? 'light' : 'dark');
+  } catch (err) { /* private mode */ }
+
   // Markup the shell needs before Alpine walks the DOM.
   store.icons = iconSet();
   for (const panel of store.panels) panel.iconSvg = icon(panel.icon, 'h-3.5 w-3.5', 1.55);

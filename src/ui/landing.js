@@ -26,8 +26,23 @@ export default {
       over: false,
       busy: false,
 
-      get hidden() {
-        return store.layers.length > 0;
+      /**
+       * Visibility is driven by the registry's own events rather than by a
+       * reactive expression.
+       *
+       * Clear All made it possible to go from layers back to none without a
+       * reload, and about half of those clears left the overlay hidden: the
+       * x-show effect wrote display:none when the first layer arrived and
+       * never ran again, even though the expression it was bound to had gone
+       * back to true. Observing the element showed the second write simply
+       * never happened. The event bus that already drives the map cannot go
+       * stale in the same way, and the overlay is one element, so it toggles
+       * a class itself.
+       */
+      init() {
+        const sync = () => this.$el.classList.toggle('is-away', store.layers.length > 0);
+        sync();
+        store.subscribe(sync);
       },
 
       get status() { return store.uploadStatus; },
@@ -45,6 +60,7 @@ export default {
 
       async onDrop(event) {
         event.preventDefault();
+        event.stopPropagation();   // the map-wide handler must not ingest it twice
         this.over = false;
         const files = event.dataTransfer && event.dataTransfer.files;
         if (files && files.length) await this.handleFiles(files);
@@ -72,6 +88,46 @@ export default {
         this.busy = false;
       },
     }));
+
+    /**
+     * The map as a drop target, for the whole life of the session.
+     *
+     * The landing owns the first file; after that the map itself takes one,
+     * which is what everybody tries anyway. The landing stops propagation on
+     * its own drop, so a file never lands twice.
+     */
+    Alpine.data('mapDrop', () => ({
+      over: false,
+
+      onDragOver(event) {
+        if (!event.dataTransfer || ![...event.dataTransfer.types].includes('Files')) return;
+        event.preventDefault();
+        this.over = true;
+      },
+
+      onDragLeave(event) {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        this.over = false;
+      },
+
+      async onDrop(event) {
+        event.preventDefault();
+        this.over = false;
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || !files.length) return;
+        await ingestFiles(store, files, {
+          onLayer: (layer) => {
+            mapManager.fitToLayer(layer.id);
+            store.selectLayer(layer.id);
+          },
+        });
+      },
+
+      /** Back to everything, for when a zoom has gone too far. */
+      fitAll() {
+        mapManager.fitToAll({ padding: 48 });
+      },
+    }));
   },
 
   template() {
@@ -85,21 +141,23 @@ export default {
       </li>`).join('');
 
     return `
-<div x-data="landing" x-show="!hidden" x-cloak class="gl-landing">
+<div x-data="landing" x-cloak class="gl-landing">
   <div class="gl-landing-inner w-full max-w-[30rem]">
 
     <div class="text-center">
-      <div class="text-[30px]">${wordmark()}</div>
-      <p class="mt-3 text-[13px] leading-relaxed text-slate-400">
-        Upload geospatial data to validate, explore and analyse.
+      <div class="gl-landing-wordmark text-[30px]">${wordmark()}</div>
+      <p class="gl-landing-lede mx-auto mt-3 max-w-[27rem] text-[12.5px] leading-relaxed text-slate-400">
+        See what your geodata is made of. Load vector or raster files to inspect their
+        structure, validate geometry and CRS, explore spectral bands and run spatial
+        analysis.
       </p>
-      <p class="mt-1 font-mono text-[9px] uppercase tracking-[0.22em] text-slate-600">
-        nothing leaves your browser
+      <p class="gl-landing-sub mt-1.5 font-mono text-[9px] uppercase tracking-[0.22em] text-slate-600">
+        all in the browser · nothing leaves your machine
       </p>
     </div>
 
     <!-- the first thing to do, and so the largest thing here -->
-    <div class="gl-dropzone gl-ticks mt-7 px-6 py-9 text-center"
+    <div class="gl-dropzone gl-landing-zone gl-ticks mt-7 px-6 py-9 text-center"
          :class="{ 'is-over': over }"
          @dragover="onDragOver" @dragenter="onDragOver"
          @dragleave="onDragLeave" @drop="onDrop"
@@ -142,7 +200,7 @@ export default {
       </div>
     </template>
 
-    <ul class="mt-8 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-ink-600/70 pt-6">
+    <ul class="gl-landing-scope mt-8 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-ink-600/70 pt-6">
       ${panels}
     </ul>
   </div>

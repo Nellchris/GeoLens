@@ -237,6 +237,7 @@ export class MapManager {
 
   /** Wire the manager to the app-state registry. */
   bindRegistry(store) {
+    this.store = store;
     store.subscribe((event, layer) => {
       if (event === 'layer:add') this.addLayer(layer);
       else if (event === 'layer:remove') this.removeLayer(layer.id);
@@ -735,6 +736,13 @@ export class MapManager {
            class="absolute left-3 top-3 max-w-[38%] truncate border border-ink-600/70 bg-ink-900/85 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-200"></div>
       <div data-swipe-label="right"
            class="absolute right-14 top-3 max-w-[38%] truncate border border-ink-600/70 bg-ink-900/85 px-2 py-1 text-right font-mono text-[10px] uppercase tracking-[0.14em] text-slate-200"></div>
+      <button data-swipe-exit type="button" title="Leave comparison and show one layer again"
+           class="pointer-events-auto absolute right-14 top-11 flex items-center gap-1 border border-ink-600/70 bg-ink-900/85 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-slate-300 transition-colors hover:border-accent-500/60 hover:text-accent-300">
+        <svg viewBox="0 0 24 24" class="h-2.5 w-2.5" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="m6 6 12 12M18 6 6 18" stroke-linecap="round" />
+        </svg>
+        exit compare
+      </button>
       <div data-swipe-divider role="separator" tabindex="0" aria-orientation="vertical"
            aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100"
            class="pointer-events-auto absolute inset-y-0 -ml-3 w-6 cursor-ew-resize touch-none outline-none">
@@ -747,6 +755,11 @@ export class MapManager {
              class="absolute left-1/2 top-1/2 -mt-9 -translate-x-1/2 border border-slate-900/50 bg-ink-900/85 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-slate-100"></div>
       </div>`;
     this.map.getContainer().appendChild(root);
+
+    const exit = root.querySelector('[data-swipe-exit]');
+    exit.addEventListener('click', () => {
+      if (this.store) this.store.setCompare({ active: false });
+    });
 
     const divider = root.querySelector('[data-swipe-divider]');
     const state = {

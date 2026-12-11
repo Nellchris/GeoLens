@@ -12,6 +12,7 @@
  * panel ignores a raster. Panels keep their own selection state.
  */
 
+import { ingestFiles } from '../core/ingest.js';
 import { mapManager } from '../map/map-manager.js';
 import { icon } from './icons.js';
 
@@ -41,7 +42,31 @@ export default {
       zoomTo(id) { mapManager.fitToLayer(id); },
       zoomToAll() { mapManager.fitToAll(); },
 
-      remove(id) {
+      confirmingClear: false,
+
+    /** A file picker from the list header, reachable in every panel. */
+    add() {
+      this.$refs.add.click();
+    },
+
+    async onPick(event) {
+      const files = event.target.files;
+      event.target.value = '';
+      if (!files || !files.length) return;
+      await ingestFiles(store, files, {
+        onLayer: (layer) => {
+          mapManager.fitToLayer(layer.id);
+          store.selectLayer(layer.id);
+        },
+      });
+    },
+
+    clearAll() {
+      this.confirmingClear = false;
+      store.clearLayers();
+    },
+
+    remove(id) {
         const layer = store.getLayer(id);
         const name = layer ? layer.name : 'layer';
         if (store.uploadStatus.detail && store.uploadStatus.detail.layerId === id) {
@@ -131,12 +156,30 @@ export default {
 <section x-data="layerList" x-show="count" class="shrink-0 border-b border-ink-600">
   <div class="gl-section-head flex w-full items-center gap-2 border-b border-ink-600 px-4 py-1.5">
     <span class="gl-label">layers</span>
+    <span class="font-mono text-[9px] tabular-nums text-slate-600" x-text="count"></span>
     <span class="h-px flex-1 bg-ink-600"></span>
-    <button type="button" x-show="count > 1" @click="zoomToAll()"
+
+    <!-- Add, not "upload": nothing is being sent anywhere. -->
+    <button type="button" @click="add()" title="Add a layer from a file"
+            class="flex items-center gap-1 border border-accent-500/45 bg-accent-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent-300 transition-colors hover:border-accent-500 hover:bg-accent-500/20">
+      <span class="text-[11px] leading-none">+</span> add layer
+    </button>
+
+    <button type="button" x-show="count > 1" @click="zoomToAll()" title="Fit every layer in view"
             class="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500 hover:text-accent-300">
       zoom all
     </button>
-    <span class="font-mono text-[9px] tabular-nums text-slate-600" x-text="count"></span>
+
+    <!-- Two clicks, because it throws away the session's work. -->
+    <button type="button" @click="confirmingClear ? clearAll() : (confirmingClear = true)"
+            @mouseleave="confirmingClear = false"
+            :title="confirmingClear ? 'Click again to remove every layer' : 'Remove every layer'"
+            class="font-mono text-[9px] uppercase tracking-[0.14em] transition-colors"
+            :class="confirmingClear ? 'text-rose-300' : 'text-slate-600 hover:text-rose-300'"
+            x-text="confirmingClear ? 'sure?' : 'clear'"></button>
+
+    <input x-ref="add" type="file" class="hidden" multiple
+           accept=".geojson,.json,.zip,.csv,.tif,.tiff" @change="onPick($event)" />
   </div>
 
   <ul class="max-h-[32vh] overflow-y-auto">

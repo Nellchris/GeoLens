@@ -1,6 +1,6 @@
 # GeoLens
 
-**A geospatial workbench that runs entirely in the browser.** Load vector and
+**See what your geodata is made of — entirely in the browser.** Load vector and
 raster data, find out whether it is actually sound, style it, compute band
 maths over it, swipe one date against another, and run spatial analysis
 against it — with no server, no build step and no upload. Every file you open
@@ -141,17 +141,43 @@ their colour, their type, a thumbnail of what a raster currently looks like,
 and the verdict Integrity reached on them. Hiding, zooming to and removing a
 layer are one click from anywhere.
 
-Each panel says what it is for on its tab, and when it has nothing of its own
-to work on it says what it needs rather than showing a dead frame: the EO
-Explorer asks for a GeoTIFF, Integrity for a vector layer. Secondary controls —
-per-band statistics, stretch sliders, export options — start collapsed, so the
-first thing in each panel is the thing you came for.
+Each panel says what it is for on its tab, and the tabs track what is loaded:
+with only vectors open the EO Explorer is dimmed and marked *needs raster*;
+with only a GeoTIFF, the three vector panels are marked *needs vector*. A
+dimmed tab still opens — it explains what it would need — but at a glance the
+tools that can do something right now are the bright ones. Spatial Analysis
+makes the same distinction inside itself, separating **vector operations**
+from **raster × vector**, and greying the group that cannot run with the
+reason on the header.
+
+Secondary controls — per-band statistics, stretch sliders, export options —
+start collapsed, so the first thing in each panel is the thing you came for.
+
+Adding more data never means hunting: **+ Add Layer** sits in the layer list
+header in every panel, and the map takes a dropped file at any time, not only
+on the landing. Backing out is just as plain — **Fit All** beside the zoom
+controls when a zoom has gone too far, **Exit compare** on the map itself,
+a dismiss on any result, **Clear All** (which asks twice) to start the session
+again, and a collapse toggle that folds the sidebar to a rail of marks when
+the map deserves the room.
+
+The interface has a light theme as well as the dark one, chosen separately
+from the basemap — a light panel over a dark ground is a reasonable thing to
+want — and the choice survives a reload.
+
+![GeoLens in its light theme, with the zonal_* fields written back onto the zones layer](docs/screenshots/light-theme.jpg)
 
 Nothing happens silently. A parse shows a sweep and then a success block naming
 the layer and its feature count; an operation shows what it is computing and
 how long it took; an export and a removal each leave a brief confirmation; a
 new layer fades up on the map rather than snapping on, so you can see where it
 landed.
+
+On a narrow map area — a split pane, an iframe, a phone — the landing shrinks
+to fit rather than overflowing: a smaller wordmark, tighter copy, the panel
+list in one column, and the drop zone still the largest thing on it. It is a
+container query on the map area, so it responds to the room left by the
+sidebar rather than to the width of the window.
 
 ## Correctness
 
@@ -218,7 +244,7 @@ src/
   ui/
     icons.js                  the drawn marks, and the wordmark
     parts.js                  markup the panels share (empty states)
-    landing.js                the front door: wordmark, drop zone, scope
+    landing.js                the front door, and the map as a drop target
     layer-list.js             the layer list, once, for all four panels
     panel-data-explorer.js    load, table, symbology, export
     panel-integrity.js        runner + diagnostic readout

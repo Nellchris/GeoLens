@@ -257,6 +257,180 @@ def build_large_points(count=640):
     return {"type": "FeatureCollection", "features": features}
 
 
+# ── demo datasets: what real project data actually looks like ────────────────
+#
+# The fixtures above are small and single-purpose: each one carries the defect
+# it is named after. These two are the opposite — larger files with the kind
+# of mess that accumulates in a working dataset, used for the walkthrough in
+# the README. They are generated, but nothing about them is convenient.
+
+NIGER_CLASSES = ["cropland", "fallow", "shrub savanna", "riparian",
+                 "bare", "settlement"]
+NIGER_OBSERVERS = ["A. Souley", "M. Diallo", "", "K. Abdou", "A. Souley"]
+
+
+def _ring(lon, lat, w, h, close=True):
+    ring = [[round(lon, 5), round(lat, 5)],
+            [round(lon + w, 5), round(lat, 5)],
+            [round(lon + w, 5), round(lat + h, 5)],
+            [round(lon, 5), round(lat + h, 5)]]
+    if close:
+        ring.append([round(lon, 5), round(lat, 5)])
+    return ring
+
+
+def _bowtie(lon, lat, w, h):
+    """A ring whose edges cross — the classic digitising slip."""
+    return [[round(lon, 5), round(lat, 5)],
+            [round(lon + w, 5), round(lat + h, 5)],
+            [round(lon + w, 5), round(lat, 5)],
+            [round(lon, 5), round(lat + h, 5)],
+            [round(lon, 5), round(lat, 5)]]
+
+
+def build_niger_sample():
+    """~50 vegetation survey features from the Tillaberi region, Niger.
+
+    Mixed geometry, gaps in the attributes, four polygons that cross
+    themselves, one ring left open, and one plot whose coordinates were
+    written the way a human says them — latitude first.
+    """
+    features = []
+    # 30 survey plots on a loose grid, 0.04 deg apart.
+    for i in range(30):
+        row, col = divmod(i, 6)
+        lon = 1.86 + col * 0.11
+        lat = 13.28 + row * 0.09
+        veg = NIGER_CLASSES[i % len(NIGER_CLASSES)]
+        props = {
+            "plot_id": f"TLB-{i + 1:03d}",
+            "veg_class": veg,
+            "cover_pct": None if i % 7 == 3 else round(8 + (i * 13) % 82 + (i % 4) * 0.5, 1),
+            "surveyed": "" if i % 9 == 4 else f"2024-0{6 + i % 3}-{1 + (i * 3) % 27:02d}",
+            "observer": NIGER_OBSERVERS[i % len(NIGER_OBSERVERS)],
+            "ndvi_mean": round(0.08 + ((i * 29) % 61) / 100, 3),
+        }
+        # four plots were digitised with crossing edges
+        if i in (4, 11, 19, 26):
+            ring = _bowtie(lon, lat, 0.045, 0.035)
+        elif i == 22:                      # and one was never closed
+            ring = _ring(lon, lat, 0.05, 0.04, close=False)
+        else:
+            ring = _ring(lon, lat, 0.05, 0.04)
+        # a couple of plots lost their class entirely
+        if i in (8, 17):
+            props["veg_class"] = None
+        features.append({"type": "Feature", "properties": props,
+                         "geometry": {"type": "Polygon", "coordinates": [ring]}})
+
+    # 12 point observations
+    for i in range(12):
+        lon = 1.92 + (i % 4) * 0.17
+        lat = 13.33 + (i // 4) * 0.19
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "plot_id": f"OBS-{i + 1:03d}",
+                "veg_class": NIGER_CLASSES[(i + 2) % len(NIGER_CLASSES)],
+                "cover_pct": round(12 + (i * 17) % 70, 1),
+                "surveyed": f"2024-07-{2 + i:02d}",
+                "observer": NIGER_OBSERVERS[(i + 1) % len(NIGER_OBSERVERS)],
+                # the field survey never recorded ndvi for points
+            },
+            "geometry": {"type": "Point", "coordinates": [round(lon, 5), round(lat, 5)]},
+        })
+
+    # 5 transects
+    for i in range(5):
+        lat = 13.31 + i * 0.15
+        line = [[round(1.88 + j * 0.16, 5), round(lat + (j % 2) * 0.02, 5)]
+                for j in range(5)]
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "plot_id": f"TRN-{i + 1:03d}",
+                "veg_class": "transect",
+                "cover_pct": None,
+                "surveyed": f"2024-08-{10 + i:02d}",
+                "observer": "M. Diallo",
+                "ndvi_mean": round(0.21 + i * 0.04, 3),
+            },
+            "geometry": {"type": "LineString", "coordinates": line},
+        })
+
+    # 2 multipolygon commune summaries
+    for i in range(2):
+        lon = 1.90 + i * 0.40
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "plot_id": f"COM-{i + 1:03d}",
+                "veg_class": "commune roll-up",
+                "cover_pct": round(41.5 + i * 6, 1),
+                "surveyed": "2024-09-01",
+                "observer": "K. Abdou",
+                "ndvi_mean": round(0.33 + i * 0.05, 3),
+            },
+            "geometry": {"type": "MultiPolygon", "coordinates": [
+                [_ring(lon, 13.70, 0.09, 0.06)],
+                [_ring(lon + 0.14, 13.74, 0.07, 0.05)],
+            ]},
+        })
+
+    # and the one that was typed latitude-first: 13.52 N, 2.21 E became
+    # lon 13.52, lat 2.21 — a plot that now sits in the Congo basin.
+    features.append({
+        "type": "Feature",
+        "properties": {
+            "plot_id": "TLB-031",
+            "veg_class": "cropland",
+            "cover_pct": 54.0,
+            "surveyed": "2024-06-18",
+            "observer": "A. Souley",
+            "ndvi_mean": 0.412,
+        },
+        "geometry": {"type": "Polygon",
+                     "coordinates": [_ring(13.52, 2.21, 0.05, 0.04)]},
+    })
+
+    return {"type": "FeatureCollection", "features": features}
+
+
+SAHEL_COMMUNES = [
+    "Ayorou", "Balleyara", "Bankilare", "Dargol", "Dessa", "Diagourou",
+    "Falmey", "Filingue", "Gotheye", "Hamdallaye", "Imanan", "Kokorou",
+    "Kourteye", "Makalondi", "Namaro", "Ouallam", "Sakoira", "Sanam",
+    "Say", "Simiri", "Tagazar", "Tamou", "Tera", "Tillaberi",
+    "Torodi", "Youri", "Bonkoukou", "Karma",
+]
+
+
+def build_sahel_plots(count=1200):
+    """1,200 monitoring plots across 28 communes — the pagination and
+    many-category path, at a size where a slow render would show."""
+    features = []
+    columns = 40
+    for i in range(count):
+        row, col = divmod(i, columns)
+        lon = 0.70 + col * 0.055
+        lat = 12.40 + row * 0.042
+        commune = SAHEL_COMMUNES[(i * 9) % len(SAHEL_COMMUNES)]   # 9 ⟂ 28
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "plot_id": f"SAH-{i:05d}",
+                "commune": commune,
+                "veg_class": NIGER_CLASSES[(i * 5) % len(NIGER_CLASSES)],  # 5 ⟂ 6
+                "cover_pct": round((i * 37) % 95 + (i % 5) * 0.2, 1),
+                "ndvi_mean": round(0.05 + ((i * 53) % 71) / 100, 3),
+                "revisit": i % 4 != 0,
+            },
+            "geometry": {"type": "Point",
+                         "coordinates": [round(lon, 4), round(lat, 4)]},
+        })
+    return {"type": "FeatureCollection", "features": features}
+
+
 def write_shp_shx(points):
     """Return (shp_bytes, shx_bytes) for a point shapefile."""
     xs = [p[1] for p in points]
@@ -835,6 +1009,12 @@ def main():
     with open(out("large-points-640.geojson"), "w", encoding="utf-8") as f:
         json.dump(build_large_points(), f, separators=(",", ":"))
 
+    with open(out("niger-vegetation-sample.geojson"), "w", encoding="utf-8") as f:
+        json.dump(build_niger_sample(), f, indent=1)
+
+    with open(out("sahel-plots-1200.geojson"), "w", encoding="utf-8") as f:
+        json.dump(build_sahel_plots(), f, separators=(",", ":"))
+
     build_raster_fixtures(out)
 
     for name, payload in (("integrity-broken.geojson", BROKEN),
@@ -856,7 +1036,9 @@ def main():
                  "malformed.geojson", "not-geospatial.kml",
                  "integrity-broken.geojson", "integrity-swapped-axes.geojson",
                  "integrity-bng-27700.geojson", "attributes-mixed.geojson",
-                 "large-points-640.geojson", "eo-4band-256.tif",
+                 "large-points-640.geojson",
+                 "niger-vegetation-sample.geojson", "sahel-plots-1200.geojson",
+                 "eo-4band-256.tif",
                  "eo-4band-256-summer.tif",
                  "eo-singleband-256.tif", "eo-6band-192.tif",
                  "eo-webmercator-128.tif", "rome-zones.geojson",

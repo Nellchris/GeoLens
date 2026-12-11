@@ -1,0 +1,1691 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-001",
+    "veg_class": "cropland",
+    "cover_pct": 8.0,
+    "surveyed": "2024-06-01",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.08
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.86,
+       13.28
+      ],
+      [
+       1.91,
+       13.28
+      ],
+      [
+       1.91,
+       13.32
+      ],
+      [
+       1.86,
+       13.32
+      ],
+      [
+       1.86,
+       13.28
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-002",
+    "veg_class": "fallow",
+    "cover_pct": 21.5,
+    "surveyed": "2024-07-04",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.37
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.97,
+       13.28
+      ],
+      [
+       2.02,
+       13.28
+      ],
+      [
+       2.02,
+       13.32
+      ],
+      [
+       1.97,
+       13.32
+      ],
+      [
+       1.97,
+       13.28
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-003",
+    "veg_class": "shrub savanna",
+    "cover_pct": 35.0,
+    "surveyed": "2024-08-07",
+    "observer": "",
+    "ndvi_mean": 0.66
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.08,
+       13.28
+      ],
+      [
+       2.13,
+       13.28
+      ],
+      [
+       2.13,
+       13.32
+      ],
+      [
+       2.08,
+       13.32
+      ],
+      [
+       2.08,
+       13.28
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-004",
+    "veg_class": "riparian",
+    "cover_pct": null,
+    "surveyed": "2024-06-10",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.34
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.19,
+       13.28
+      ],
+      [
+       2.24,
+       13.28
+      ],
+      [
+       2.24,
+       13.32
+      ],
+      [
+       2.19,
+       13.32
+      ],
+      [
+       2.19,
+       13.28
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-005",
+    "veg_class": "bare",
+    "cover_pct": 60.0,
+    "surveyed": "",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.63
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.3,
+       13.28
+      ],
+      [
+       2.345,
+       13.315
+      ],
+      [
+       2.345,
+       13.28
+      ],
+      [
+       2.3,
+       13.315
+      ],
+      [
+       2.3,
+       13.28
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-006",
+    "veg_class": "settlement",
+    "cover_pct": 73.5,
+    "surveyed": "2024-08-16",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.31
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.41,
+       13.28
+      ],
+      [
+       2.46,
+       13.28
+      ],
+      [
+       2.46,
+       13.32
+      ],
+      [
+       2.41,
+       13.32
+      ],
+      [
+       2.41,
+       13.28
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-007",
+    "veg_class": "cropland",
+    "cover_pct": 87.0,
+    "surveyed": "2024-06-19",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.6
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.86,
+       13.37
+      ],
+      [
+       1.91,
+       13.37
+      ],
+      [
+       1.91,
+       13.41
+      ],
+      [
+       1.86,
+       13.41
+      ],
+      [
+       1.86,
+       13.37
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-008",
+    "veg_class": "fallow",
+    "cover_pct": 18.5,
+    "surveyed": "2024-07-22",
+    "observer": "",
+    "ndvi_mean": 0.28
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.97,
+       13.37
+      ],
+      [
+       2.02,
+       13.37
+      ],
+      [
+       2.02,
+       13.41
+      ],
+      [
+       1.97,
+       13.41
+      ],
+      [
+       1.97,
+       13.37
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-009",
+    "veg_class": null,
+    "cover_pct": 30.0,
+    "surveyed": "2024-08-25",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.57
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.08,
+       13.37
+      ],
+      [
+       2.13,
+       13.37
+      ],
+      [
+       2.13,
+       13.41
+      ],
+      [
+       2.08,
+       13.41
+      ],
+      [
+       2.08,
+       13.37
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-010",
+    "veg_class": "riparian",
+    "cover_pct": 43.5,
+    "surveyed": "2024-06-01",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.25
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.19,
+       13.37
+      ],
+      [
+       2.24,
+       13.37
+      ],
+      [
+       2.24,
+       13.41
+      ],
+      [
+       2.19,
+       13.41
+      ],
+      [
+       2.19,
+       13.37
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-011",
+    "veg_class": "bare",
+    "cover_pct": null,
+    "surveyed": "2024-07-04",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.54
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.3,
+       13.37
+      ],
+      [
+       2.35,
+       13.37
+      ],
+      [
+       2.35,
+       13.41
+      ],
+      [
+       2.3,
+       13.41
+      ],
+      [
+       2.3,
+       13.37
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-012",
+    "veg_class": "settlement",
+    "cover_pct": 70.5,
+    "surveyed": "2024-08-07",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.22
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.41,
+       13.37
+      ],
+      [
+       2.455,
+       13.405
+      ],
+      [
+       2.455,
+       13.37
+      ],
+      [
+       2.41,
+       13.405
+      ],
+      [
+       2.41,
+       13.37
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-013",
+    "veg_class": "cropland",
+    "cover_pct": 82.0,
+    "surveyed": "2024-06-10",
+    "observer": "",
+    "ndvi_mean": 0.51
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.86,
+       13.46
+      ],
+      [
+       1.91,
+       13.46
+      ],
+      [
+       1.91,
+       13.5
+      ],
+      [
+       1.86,
+       13.5
+      ],
+      [
+       1.86,
+       13.46
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-014",
+    "veg_class": "fallow",
+    "cover_pct": 13.5,
+    "surveyed": "",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.19
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.97,
+       13.46
+      ],
+      [
+       2.02,
+       13.46
+      ],
+      [
+       2.02,
+       13.5
+      ],
+      [
+       1.97,
+       13.5
+      ],
+      [
+       1.97,
+       13.46
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-015",
+    "veg_class": "shrub savanna",
+    "cover_pct": 27.0,
+    "surveyed": "2024-08-16",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.48
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.08,
+       13.46
+      ],
+      [
+       2.13,
+       13.46
+      ],
+      [
+       2.13,
+       13.5
+      ],
+      [
+       2.08,
+       13.5
+      ],
+      [
+       2.08,
+       13.46
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-016",
+    "veg_class": "riparian",
+    "cover_pct": 40.5,
+    "surveyed": "2024-06-19",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.16
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.19,
+       13.46
+      ],
+      [
+       2.24,
+       13.46
+      ],
+      [
+       2.24,
+       13.5
+      ],
+      [
+       2.19,
+       13.5
+      ],
+      [
+       2.19,
+       13.46
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-017",
+    "veg_class": "bare",
+    "cover_pct": 52.0,
+    "surveyed": "2024-07-22",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.45
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.3,
+       13.46
+      ],
+      [
+       2.35,
+       13.46
+      ],
+      [
+       2.35,
+       13.5
+      ],
+      [
+       2.3,
+       13.5
+      ],
+      [
+       2.3,
+       13.46
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-018",
+    "veg_class": null,
+    "cover_pct": null,
+    "surveyed": "2024-08-25",
+    "observer": "",
+    "ndvi_mean": 0.13
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.41,
+       13.46
+      ],
+      [
+       2.46,
+       13.46
+      ],
+      [
+       2.46,
+       13.5
+      ],
+      [
+       2.41,
+       13.5
+      ],
+      [
+       2.41,
+       13.46
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-019",
+    "veg_class": "cropland",
+    "cover_pct": 79.0,
+    "surveyed": "2024-06-01",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.42
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.86,
+       13.55
+      ],
+      [
+       1.91,
+       13.55
+      ],
+      [
+       1.91,
+       13.59
+      ],
+      [
+       1.86,
+       13.59
+      ],
+      [
+       1.86,
+       13.55
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-020",
+    "veg_class": "fallow",
+    "cover_pct": 10.5,
+    "surveyed": "2024-07-04",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.1
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.97,
+       13.55
+      ],
+      [
+       2.015,
+       13.585
+      ],
+      [
+       2.015,
+       13.55
+      ],
+      [
+       1.97,
+       13.585
+      ],
+      [
+       1.97,
+       13.55
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-021",
+    "veg_class": "shrub savanna",
+    "cover_pct": 22.0,
+    "surveyed": "2024-08-07",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.39
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.08,
+       13.55
+      ],
+      [
+       2.13,
+       13.55
+      ],
+      [
+       2.13,
+       13.59
+      ],
+      [
+       2.08,
+       13.59
+      ],
+      [
+       2.08,
+       13.55
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-022",
+    "veg_class": "riparian",
+    "cover_pct": 35.5,
+    "surveyed": "2024-06-10",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.68
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.19,
+       13.55
+      ],
+      [
+       2.24,
+       13.55
+      ],
+      [
+       2.24,
+       13.59
+      ],
+      [
+       2.19,
+       13.59
+      ],
+      [
+       2.19,
+       13.55
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-023",
+    "veg_class": "bare",
+    "cover_pct": 49.0,
+    "surveyed": "",
+    "observer": "",
+    "ndvi_mean": 0.36
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.3,
+       13.55
+      ],
+      [
+       2.35,
+       13.55
+      ],
+      [
+       2.35,
+       13.59
+      ],
+      [
+       2.3,
+       13.59
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-024",
+    "veg_class": "settlement",
+    "cover_pct": 62.5,
+    "surveyed": "2024-08-16",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.65
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.41,
+       13.55
+      ],
+      [
+       2.46,
+       13.55
+      ],
+      [
+       2.46,
+       13.59
+      ],
+      [
+       2.41,
+       13.59
+      ],
+      [
+       2.41,
+       13.55
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-025",
+    "veg_class": "cropland",
+    "cover_pct": null,
+    "surveyed": "2024-06-19",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.33
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.86,
+       13.64
+      ],
+      [
+       1.91,
+       13.64
+      ],
+      [
+       1.91,
+       13.68
+      ],
+      [
+       1.86,
+       13.68
+      ],
+      [
+       1.86,
+       13.64
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-026",
+    "veg_class": "fallow",
+    "cover_pct": 87.5,
+    "surveyed": "2024-07-22",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.62
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       1.97,
+       13.64
+      ],
+      [
+       2.02,
+       13.64
+      ],
+      [
+       2.02,
+       13.68
+      ],
+      [
+       1.97,
+       13.68
+      ],
+      [
+       1.97,
+       13.64
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-027",
+    "veg_class": "shrub savanna",
+    "cover_pct": 19.0,
+    "surveyed": "2024-08-25",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.3
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.08,
+       13.64
+      ],
+      [
+       2.125,
+       13.675
+      ],
+      [
+       2.125,
+       13.64
+      ],
+      [
+       2.08,
+       13.675
+      ],
+      [
+       2.08,
+       13.64
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-028",
+    "veg_class": "riparian",
+    "cover_pct": 32.5,
+    "surveyed": "2024-06-01",
+    "observer": "",
+    "ndvi_mean": 0.59
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.19,
+       13.64
+      ],
+      [
+       2.24,
+       13.64
+      ],
+      [
+       2.24,
+       13.68
+      ],
+      [
+       2.19,
+       13.68
+      ],
+      [
+       2.19,
+       13.64
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-029",
+    "veg_class": "bare",
+    "cover_pct": 44.0,
+    "surveyed": "2024-07-04",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.27
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.3,
+       13.64
+      ],
+      [
+       2.35,
+       13.64
+      ],
+      [
+       2.35,
+       13.68
+      ],
+      [
+       2.3,
+       13.68
+      ],
+      [
+       2.3,
+       13.64
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-030",
+    "veg_class": "settlement",
+    "cover_pct": 57.5,
+    "surveyed": "2024-08-07",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.56
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       2.41,
+       13.64
+      ],
+      [
+       2.46,
+       13.64
+      ],
+      [
+       2.46,
+       13.68
+      ],
+      [
+       2.41,
+       13.68
+      ],
+      [
+       2.41,
+       13.64
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-001",
+    "veg_class": "shrub savanna",
+    "cover_pct": 12,
+    "surveyed": "2024-07-02",
+    "observer": "M. Diallo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     1.92,
+     13.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-002",
+    "veg_class": "riparian",
+    "cover_pct": 29,
+    "surveyed": "2024-07-03",
+    "observer": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.09,
+     13.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-003",
+    "veg_class": "bare",
+    "cover_pct": 46,
+    "surveyed": "2024-07-04",
+    "observer": "K. Abdou"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.26,
+     13.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-004",
+    "veg_class": "settlement",
+    "cover_pct": 63,
+    "surveyed": "2024-07-05",
+    "observer": "A. Souley"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.43,
+     13.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-005",
+    "veg_class": "cropland",
+    "cover_pct": 80,
+    "surveyed": "2024-07-06",
+    "observer": "A. Souley"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     1.92,
+     13.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-006",
+    "veg_class": "fallow",
+    "cover_pct": 27,
+    "surveyed": "2024-07-07",
+    "observer": "M. Diallo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.09,
+     13.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-007",
+    "veg_class": "shrub savanna",
+    "cover_pct": 44,
+    "surveyed": "2024-07-08",
+    "observer": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.26,
+     13.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-008",
+    "veg_class": "riparian",
+    "cover_pct": 61,
+    "surveyed": "2024-07-09",
+    "observer": "K. Abdou"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.43,
+     13.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-009",
+    "veg_class": "bare",
+    "cover_pct": 78,
+    "surveyed": "2024-07-10",
+    "observer": "A. Souley"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     1.92,
+     13.71
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-010",
+    "veg_class": "settlement",
+    "cover_pct": 25,
+    "surveyed": "2024-07-11",
+    "observer": "A. Souley"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.09,
+     13.71
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-011",
+    "veg_class": "cropland",
+    "cover_pct": 42,
+    "surveyed": "2024-07-12",
+    "observer": "M. Diallo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.26,
+     13.71
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "OBS-012",
+    "veg_class": "fallow",
+    "cover_pct": 59,
+    "surveyed": "2024-07-13",
+    "observer": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.43,
+     13.71
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TRN-001",
+    "veg_class": "transect",
+    "cover_pct": null,
+    "surveyed": "2024-08-10",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.21
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      1.88,
+      13.31
+     ],
+     [
+      2.04,
+      13.33
+     ],
+     [
+      2.2,
+      13.31
+     ],
+     [
+      2.36,
+      13.33
+     ],
+     [
+      2.52,
+      13.31
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TRN-002",
+    "veg_class": "transect",
+    "cover_pct": null,
+    "surveyed": "2024-08-11",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.25
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      1.88,
+      13.46
+     ],
+     [
+      2.04,
+      13.48
+     ],
+     [
+      2.2,
+      13.46
+     ],
+     [
+      2.36,
+      13.48
+     ],
+     [
+      2.52,
+      13.46
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TRN-003",
+    "veg_class": "transect",
+    "cover_pct": null,
+    "surveyed": "2024-08-12",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.29
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      1.88,
+      13.61
+     ],
+     [
+      2.04,
+      13.63
+     ],
+     [
+      2.2,
+      13.61
+     ],
+     [
+      2.36,
+      13.63
+     ],
+     [
+      2.52,
+      13.61
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TRN-004",
+    "veg_class": "transect",
+    "cover_pct": null,
+    "surveyed": "2024-08-13",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.33
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      1.88,
+      13.76
+     ],
+     [
+      2.04,
+      13.78
+     ],
+     [
+      2.2,
+      13.76
+     ],
+     [
+      2.36,
+      13.78
+     ],
+     [
+      2.52,
+      13.76
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TRN-005",
+    "veg_class": "transect",
+    "cover_pct": null,
+    "surveyed": "2024-08-14",
+    "observer": "M. Diallo",
+    "ndvi_mean": 0.37
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      1.88,
+      13.91
+     ],
+     [
+      2.04,
+      13.93
+     ],
+     [
+      2.2,
+      13.91
+     ],
+     [
+      2.36,
+      13.93
+     ],
+     [
+      2.52,
+      13.91
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "COM-001",
+    "veg_class": "commune roll-up",
+    "cover_pct": 41.5,
+    "surveyed": "2024-09-01",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.33
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        1.9,
+        13.7
+       ],
+       [
+        1.99,
+        13.7
+       ],
+       [
+        1.99,
+        13.76
+       ],
+       [
+        1.9,
+        13.76
+       ],
+       [
+        1.9,
+        13.7
+       ]
+      ]
+     ],
+     [
+      [
+       [
+        2.04,
+        13.74
+       ],
+       [
+        2.11,
+        13.74
+       ],
+       [
+        2.11,
+        13.79
+       ],
+       [
+        2.04,
+        13.79
+       ],
+       [
+        2.04,
+        13.74
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "COM-002",
+    "veg_class": "commune roll-up",
+    "cover_pct": 47.5,
+    "surveyed": "2024-09-01",
+    "observer": "K. Abdou",
+    "ndvi_mean": 0.38
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        2.3,
+        13.7
+       ],
+       [
+        2.39,
+        13.7
+       ],
+       [
+        2.39,
+        13.76
+       ],
+       [
+        2.3,
+        13.76
+       ],
+       [
+        2.3,
+        13.7
+       ]
+      ]
+     ],
+     [
+      [
+       [
+        2.44,
+        13.74
+       ],
+       [
+        2.51,
+        13.74
+       ],
+       [
+        2.51,
+        13.79
+       ],
+       [
+        2.44,
+        13.79
+       ],
+       [
+        2.44,
+        13.74
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "plot_id": "TLB-031",
+    "veg_class": "cropland",
+    "cover_pct": 54.0,
+    "surveyed": "2024-06-18",
+    "observer": "A. Souley",
+    "ndvi_mean": 0.412
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       13.52,
+       2.21
+      ],
+      [
+       13.57,
+       2.21
+      ],
+      [
+       13.57,
+       2.25
+      ],
+      [
+       13.52,
+       2.25
+      ],
+      [
+       13.52,
+       2.21
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

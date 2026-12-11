@@ -9,9 +9,11 @@ anywhere.
 
 ![GeoLens on opening: the wordmark, a one-line description and a drop zone, with the four panels listed beneath](docs/screenshots/landing.jpg)
 
-**Live:** `https://<your-github-username>.github.io/GeoLens/` — see
-[Deploying](#deploying). Everything works from the static files as they are;
-there is nothing to install to try it.
+**Live:** not yet published — this repository has no remote. Push it to
+GitHub and turn Pages on (two steps, in [Deploying](#deploying)); the site is
+then served at `https://<user>.github.io/<repo>/`, which is worth pasting back
+over this line. Everything works from the static files as they are, so cloning
+and opening it locally needs nothing installed either.
 
 ---
 
@@ -205,6 +207,121 @@ planted deliberately, one per feature, and the panel is checked against the
 list — including the ones it must *not* claim, like an axis swap that the
 coordinates cannot prove.
 
+## Demo: real-world testing
+
+Fixtures are built to be caught. The point of this section is the opposite: two
+datasets with the kind of mess that accumulates in a working survey — written
+by `fixtures/make-fixtures.py`, so anyone can reproduce the run — plus the
+raster path end to end. Everything below is what the app actually reported.
+
+### A vegetation survey with real-world mess
+
+[`fixtures/niger-vegetation-sample.geojson`](fixtures/niger-vegetation-sample.geojson)
+— 50 features from the Tillabéri region: 31 polygon plots, 12 point
+observations, 5 transects and 2 commune roll-ups, with gaps where the field
+sheets were incomplete, four plots digitised with crossing edges, one ring left
+open, and one plot whose coordinates were typed the way a person says them:
+latitude first.
+
+Dropped on the map and opened in **Integrity**:
+
+```
+5 ERRORS   1 WARNING   2 NOTES        50 features / 45 clean / 2.3 ms
+
+ERRORS     SELF INTERSECTION   F4    1 self-intersection in this Polygon.  2.32250, 13.29750
+           SELF INTERSECTION   F11   1 self-intersection in this Polygon.  2.43250, 13.38750
+           SELF INTERSECTION   F19   1 self-intersection in this Polygon.  1.99250, 13.56750
+           UNCLOSED RING       F22   The exterior ring does not return to its first position.
+           SELF INTERSECTION   F26   1 self-intersection in this Polygon.  2.10250, 13.65750
+WARNINGS   MIXED GEOMETRY TYPES      The layer mixes polygon, point, line geometry.
+NOTES      CRS ASSUMED               No CRS member — RFC 7946 defines GeoJSON as WGS 84.
+           AXIS ORDER UNVERIFIABLE   Every coordinate falls within ±90° on both axes.
+```
+
+Every planted defect, located by feature index and by coordinate. **Fix &
+Export** offered exactly one repair — `close 1 ring` — and wrote a 50-feature
+file with F22's exterior ring closed and nothing else touched; it does not
+offer to "fix" a self-intersection, because which way to untangle a bow-tie is
+a decision about the data, not about the file.
+
+The Data Explorer's attribute profile separates two things most viewers merge:
+
+| field | type | null | uniq |
+| --- | --- | ---: | ---: |
+| `plot_id` | string | 0 | 50 |
+| `veg_class` | string | 2 | 8 |
+| `cover_pct` | number | 9 | 39 |
+| `surveyed` | string | 3 | 26 |
+| `observer` | string | 9 | 3 |
+| `ndvi_mean` | number | 12 | 34 |
+
+`ndvi_mean` is null 12 times because the 12 point observations never carried
+the field at all, while `observer` is null 9 times because the value is an
+empty string. Both count as missing, and the panel says so under the table
+rather than leaving you to guess which kind you have.
+
+**What it did not catch, and why.** The swapped plot is in there — `TLB-031`,
+written as 13.52 E, 2.21 N instead of 2.21 E, 13.52 N — and Integrity does not
+name it. It cannot: both numbers are inside ±90° on both axes, so nothing in
+the coordinates proves which order was meant, and the panel says exactly that
+in `AXIS ORDER UNVERIFIABLE` rather than guessing. What it does do is make the
+damage impossible to miss — the layer summary reads `EXTENT X 1.86000 …
+13.57000` where 49 of the 50 features span 0.7°, and the map draws one plot
+1,200 km away in the Congo basin. A heuristic that flagged this would have to
+flag every legitimately wide dataset too. The honest answer is the one the
+panel gives: here is the extent, here is why the order cannot be confirmed.
+
+### A multi-band raster, and whether the numbers mean anything
+
+`fixtures/eo-4band-256.tif` through **EO Explorer**, NDVI from bands 4 and 3:
+
+```
+NDVI    mean 0.094    range −0.544 … 0.682    61,504 valid px    4,032 excluded
+```
+
+Then zonal statistics against `fixtures/rome-zones.geojson`, NDVI over five
+polygons — the test being not whether it runs but whether the result is
+physically sensible:
+
+| zone | px | mean | min | max | does that make sense? |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `vegetation` | 484 | **0.662** | 0.000 | 0.682 | healthy canopy sits 0.6–0.9 ✓ |
+| `nodata-edge` | 36 | 0.034 | 0.032 | 0.035 | bare ground, near zero ✓ |
+| `urban-block` | 400 | −0.023 | −0.024 | −0.022 | built surfaces sit at or just below 0 ✓ |
+| `river-reach` | 400 | −0.054 | −0.543 | 0.035 | water is negative ✓ |
+| `off-raster` | 0 | — | — | — | outside the raster: counted, not invented |
+
+Water negative, built surfaces at zero, canopy at two-thirds — the ordering is
+the one the physics requires, and the figures match
+[`fixtures/zonal-reference.md`](fixtures/zonal-reference.md) to the digit. The
+`nodata-edge` zone holds 100 pixels of which 36 carry data, and only those 36
+are averaged. `off-raster` returns no value rather than a zero, and the
+headline says `4 of 5 zones measured` instead of quietly reporting five.
+
+### 1,200 features, and whether the table still works
+
+[`fixtures/sahel-plots-1200.geojson`](fixtures/sahel-plots-1200.geojson) — 1,200
+monitoring plots across 28 communes, 239 KB.
+
+- **Integrity:** `0 errors / 0 warnings / 1,200 features / 1,200 clean / 6 ms`,
+  and *Fix & Export* correctly reads `Nothing to fix`.
+- **Pagination:** 24 pages of 50, `1–50 of 1,200` … `1,151–1,200 of 1,200`;
+  jumping to page 13 lands on `601–650 of 1,200`. Below 500 features the table
+  is not paginated at all, so the controls appear only when they are useful.
+- **Sorting:** ascending, descending, then back to file order on the third
+  click, on numeric and on text fields alike, and the page you are on follows
+  the sort rather than resetting.
+- **Categorical symbology on 28 values:** the palette holds 12, so the panel
+  draws 12 swatches and says so — `28 distinct, 684 features in other` —
+  instead of recycling colours until two communes look identical.
+
+Measured in this browser: 39 ms to parse the file, 17 ms to build the 28-way
+categorisation, and 0.1–0.2 s to re-render a page of 50 rows after a sort or a
+page jump. The auto-chosen category field was `revisit`, a boolean — the
+heuristic prefers complete fields with few values, and with no nulls anywhere
+the two-value field wins. One click moves it to `veg_class`; a better default
+would weigh how *interesting* a field is, which the profile cannot know.
+
 ## Run it
 
 Any static server pointed at the repository root:
@@ -360,6 +477,8 @@ python fixtures/make-fixtures.py
 | `integrity-bng-27700.geojson` | declared EPSG:27700 with eastings/northings |
 | `attributes-mixed.geojson` | ragged attributes, a mixed-type field, numeric values that sort differently as text |
 | `large-points-640.geojson` | 640 points, for the pagination path |
+| `niger-vegetation-sample.geojson` | 50 survey features with the mess of a real dataset: four self-intersections, an open ring, missing values of both kinds, one plot typed latitude-first |
+| `sahel-plots-1200.geojson` | 1,200 points across 28 communes: pagination, sorting at size, and a categorical field wider than the palette |
 | `eo-4band-256.tif` | 4-band 256×256 GeoTIFF over Rome, WGS 84, nodata border, saturated outliers; bands differentiated so NDVI and NDWI mean something |
 | `eo-4band-256-summer.tif` | the same extent three months on and dry, for the swipe comparison |
 | `eo-6band-192.tif` | the same scene with SWIR, for NDBI and the Agriculture preset |
@@ -392,6 +511,30 @@ while the built block is unchanged — a control that should look identical on
 both sides of the swipe.
 
 ## Deploying
+
+This repository has no remote yet. Everything Pages needs is already in
+place — the workflow, the root redirect and `.nojekyll` — so publishing is
+three commands and one settings click.
+
+```powershell
+gh repo create GeoLens --public --source . --remote origin --push
+```
+
+Or, without the `gh` CLI: create an empty repository on GitHub, then
+
+```powershell
+git remote add origin https://github.com/<user>/GeoLens.git
+```
+
+```powershell
+git push -u origin main
+```
+
+Then, in the repository's *Settings → Pages*, set the source — see the two
+routes below. The first deploy takes a minute or two; the URL is
+`https://<user>.github.io/GeoLens/`, and the Actions route prints it in the
+run summary. Paste it over the **Live:** line at the top of this file so the
+link works for anyone who lands here.
 
 The site is static, so GitHub Pages needs no build. Either route works:
 

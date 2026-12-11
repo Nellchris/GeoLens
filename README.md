@@ -9,11 +9,9 @@ anywhere.
 
 ![GeoLens on opening: the wordmark, a one-line description and a drop zone, with the four panels listed beneath](docs/screenshots/landing.jpg)
 
-**Live:** not yet published — this repository has no remote. Push it to
-GitHub and turn Pages on (two steps, in [Deploying](#deploying)); the site is
-then served at `https://<user>.github.io/<repo>/`, which is worth pasting back
-over this line. Everything works from the static files as they are, so cloning
-and opening it locally needs nothing installed either.
+**Live:** <https://nellchris.github.io/GeoLens/> — the whole app, running
+from static files with no server behind it. Everything works the same from a
+local clone; see [Run it](#run-it).
 
 ---
 
@@ -512,31 +510,16 @@ both sides of the swipe.
 
 ## Deploying
 
-This repository has no remote yet. Everything Pages needs is already in
-place — the workflow, the root redirect and `.nojekyll` — so publishing is
-three commands and one settings click.
+This repository publishes to <https://nellchris.github.io/GeoLens/> from
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml), which runs on
+every push to `main`. *Settings → Pages → Source* is set to **GitHub
+Actions**; that setting has to exist before the first run, or the deploy step
+fails with `Get Pages site failed` even though the repository is otherwise
+fine.
 
-```powershell
-gh repo create GeoLens --public --source . --remote origin --push
-```
-
-Or, without the `gh` CLI: create an empty repository on GitHub, then
-
-```powershell
-git remote add origin https://github.com/<user>/GeoLens.git
-```
-
-```powershell
-git push -u origin main
-```
-
-Then, in the repository's *Settings → Pages*, set the source — see the two
-routes below. The first deploy takes a minute or two; the URL is
-`https://<user>.github.io/GeoLens/`, and the Actions route prints it in the
-run summary. Paste it over the **Live:** line at the top of this file so the
-link works for anyone who lands here.
-
-The site is static, so GitHub Pages needs no build. Either route works:
+To publish a fork of this somewhere else, the same two steps apply: push it,
+then set that source. The site is static, so GitHub Pages needs no build, and
+either route works:
 
 **From a branch** — repository *Settings → Pages → Build and deployment →
 Deploy from a branch*, branch `main`, folder `/ (root)`. The root
